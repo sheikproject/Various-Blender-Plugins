@@ -6,3 +6,5 @@ Collection of various plugins I made including:
 - Shrek SuperSlam
 - Alias
 - DanceDanceRevolution Hottest Party 2-5
+- DanceDanceRevolution Ultramix/Universe
+- Gravity Rush
