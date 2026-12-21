@@ -2,9 +2,9 @@
 >Compatible with 4.2<br/>
 
 Collection of various plugins I made including:
-- DOA4
-- Shrek SuperSlam
-- Alias
-- DanceDanceRevolution Hottest Party 2-5
-- DanceDanceRevolution Ultramix/Universe
-- Gravity Rush
+- Dead or Alive 4 (Import/Export)
+- Shrek SuperSlam (Import/Export)
+- Alias (Import/Export)
+- DanceDanceRevolution Hottest Party 2-5 (Import/Export)
+- DanceDanceRevolution Ultramix/Universe (Import)
+- Gravity Rush (Import/Export)
