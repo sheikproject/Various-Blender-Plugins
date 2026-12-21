@@ -1,7 +1,7 @@
 # Various-Blender-Plugins
 >Compatible with 4.2<br/>
 
-Collection of various plugins I made including:
+Collection of various plugins that I made, including:
 - Dead or Alive 4 (Import/Export)
 - Shrek SuperSlam (Import/Export)
 - Alias (Import/Export)
