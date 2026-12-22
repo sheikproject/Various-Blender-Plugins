@@ -1,7 +1,7 @@
 bl_info = {
     "name": "DoA TPR / TP Importer (Blender 4.2)",
     "author": "ported from the original xentax fan script",
-    "version": (3, 90, 24),
+    "version": (3, 90, 25),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > DoA",
     "description": "Import and experimentally export Dead or Alive Xbox 360 TPR/TP models, CAT tiers, skeletons and material textures",
@@ -2057,7 +2057,26 @@ def _rigid_icp(source_xyz, target_xyz, iters=25):
     return src, R_total, t_total
 
 
+_MPP_CACHE = {}
+
+
 def parse_cat_mpv_mpp(filename):
+    """v3.90.25: _parse_cat_mpv_mpp, once per file (an export asked for it 21
+    times, 40% of 4mod's export time)."""
+    try:
+        st = os.stat(filename)
+        key = (os.path.abspath(str(filename)), st.st_mtime_ns, st.st_size)
+    except (OSError, TypeError, ValueError):
+        return _parse_cat_mpv_mpp(filename)
+    if key not in _MPP_CACHE:
+        while len(_MPP_CACHE) > 3:
+            _MPP_CACHE.pop(next(iter(_MPP_CACHE)))
+        _MPP_CACHE[key] = _parse_cat_mpv_mpp(filename)
+    got = _MPP_CACHE[key]
+    return [dict(e) for e in got] if isinstance(got, list) else got
+
+
+def _parse_cat_mpv_mpp(filename):
     """Decode the MPV/MPP morph-target system (found this round, not in
     any earlier DOA3/DOA4 notes - both tags are only 3 characters, which
     is why every previous tag-string scan in this project missed them:
@@ -3645,11 +3664,13 @@ def _attach_extra_part(arm_obj, cleanname, hie_lays, hieidx_to_bonename):
     prev = bpy.context.view_layer.objects.active
     bpy.context.view_layer.objects.active = arm_obj
     bpy.ops.object.mode_set(mode="EDIT")
+    # v3.90.25: from the old places - moving a bone also moves the ends joined
+    # to it (kasAA-LeftEyeBall and the head's collision shapes went up twice)
+    ebs = arm_obj.data.edit_bones
+    was = {name: (ebs[name].head.copy(), ebs[name].tail.copy()) for name in moved}
+    d3 = arm_obj.matrix_world.inverted().to_3x3()
     for name, delta in moved.items():
-        eb = arm_obj.data.edit_bones[name]
-        d = arm_obj.matrix_world.inverted().to_3x3() @ delta
-        eb.head += d
-        eb.tail += d
+        ebs[name].head, ebs[name].tail = (p + d3 @ delta for p in was[name])
     bpy.ops.object.mode_set(mode="OBJECT")
     bpy.context.view_layer.objects.active = prev
     for ob in bpy.data.objects:
@@ -8144,6 +8165,20 @@ def _repair_normals(rgba, notes=None):
 
 
 def _dxt5_normal_blocks(rgb):
+    """_dxt5_normal_part on a few threads (numpy works outside Python's lock);
+    equal blocks are encoded once. Same bytes, 4mod's big maps in less time."""
+    from concurrent.futures import ThreadPoolExecutor
+    rgb = np.ascontiguousarray(rgb)
+    rows = rgb.reshape(len(rgb), -1)
+    one, back = np.unique(rows.view(np.dtype((np.void, rows.dtype.itemsize * rows.shape[1]))).ravel(),
+                          return_index=True, return_inverse=True)[1:]
+    rgb = rgb[one]
+    parts = [rgb[i:i + 4096] for i in range(0, len(rgb), 4096)]
+    with ThreadPoolExecutor(max(1, min(6, (os.cpu_count() or 2) // 2))) as ex:
+        return np.concatenate(list(ex.map(_dxt5_normal_part, parts)))[np.ravel(back)]
+
+
+def _dxt5_normal_part(rgb):
     """v3.90.22: (N, 16, 3) normals -> (N, 16) DXT5 bytes with X in the alpha
     block (8 steps of 8 bits), Y in green and Z in red + blue; the texture
     descriptor puts them back in place (_NORMAL_SWIZZLE). The end colours are
@@ -9643,6 +9678,86 @@ def _piece_chain(arm_obj, cleanname, bntype, bnsubtype):
     return [n for n in chain if n in arm_obj.data.bones]
 
 
+def _repair_attached_bones(arm_obj, raw, xprbase):
+    """v3.90.25: scenes made before: an extra part placed on its costume had
+    the bones joined to the head (kasAA-LeftEyeBall) lifted twice, and with
+    the head's end its collision shapes - they were exported 0.47 m too
+    high. Puts such bones back. Returns their names."""
+    if arm_obj is None or not arm_obj.get("DOA_ATTACHED_TO"):
+        return []
+    hb = struct.unpack_from('>L', raw, xprbase - 0x0C + 0x44)[0] + xprbase
+    n = struct.unpack_from('>L', raw, hb + 0x14)[0]
+    offs = struct.unpack_from('>%dL' % n, raw, hb + struct.unpack_from('>L', raw, hb + 0x20)[0])
+    ents = [struct.unpack_from('>2H', raw, hb + o + 64) for o in offs]
+    places = _hielay_placements(raw, xprbase)
+    bone = {int(b["DOA_HIELAY_INDEX"]): b for b in arm_obj.data.bones if "DOA_HIELAY_INDEX" in b}
+    fix = {}
+    for i, (idx, parent) in enumerate(ents):
+        b, p = bone.get(i), bone.get(parent)
+        if b is None or p is None or b.parent != p or not b.use_connect or ents[parent][1] != 0xFFFF:
+            continue
+        lift = p.head_local - places[ents[parent][0]][0].translation
+        off = b.head_local - p.head_local - (places[idx][0].translation - places[ents[parent][0]][0].translation)
+        if lift.length > 0.01 and (off - lift).length < 2e-3:
+            fix[b.name] = off.copy()
+    if not fix:
+        return []
+    vl = bpy.context.view_layer
+    prev = vl.objects.active
+    mode = prev.mode if prev is not None else 'OBJECT'
+    try:
+        if mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        vl.objects.active = arm_obj
+        bpy.ops.object.mode_set(mode='EDIT')
+        ebs = arm_obj.data.edit_bones
+        for name, off in fix.items():
+            eb = ebs[name]
+            h, t = eb.head - off, eb.tail - off
+            eb.head, eb.tail = h, t
+            eb.parent.tail = h
+        bpy.ops.object.mode_set(mode='OBJECT')
+    except RuntimeError as exc:             # hidden armature: nothing to edit it with
+        print("DoA: attached bones not repaired:", exc)
+        fix = {}
+    finally:
+        vl.objects.active = prev
+        if prev is not None and mode != 'OBJECT' and prev.mode != mode:
+            bpy.ops.object.mode_set(mode=mode)
+    vl.update()
+    return sorted(fix)
+
+
+def _attached_places(raw, xprbase, places, arm_obj):
+    """v3.90.25: an extra part (kasAA) imported next to its costume was lifted
+    onto the neck (_attach_extra_part): its pieces are there in the scene, not
+    where the file has them. Before, a mesh put into such a head was exported
+    that much (0.467 m) too high."""
+    if arm_obj is None or not arm_obj.get("DOA_ATTACHED_TO") or not places:
+        return places
+    hb = struct.unpack_from('>L', raw, xprbase - 0x0C + 0x44)[0] + xprbase
+    n = struct.unpack_from('>L', raw, hb + 0x14)[0]
+    offs = struct.unpack_from('>%dL' % n, raw, hb + struct.unpack_from('>L', raw, hb + 0x20)[0])
+    ents = [struct.unpack_from('>2H', raw, hb + o + 64) for o in offs]
+    bone = {int(b["DOA_HIELAY_INDEX"]): b for b in arm_obj.data.bones if "DOA_HIELAY_INDEX" in b}
+    out, done = dict(places), set()
+    for i, (idx, parent) in enumerate(ents):
+        if idx in done or idx not in places:
+            continue
+        done.add(idx)
+        r, seen = i, {i}
+        while ents[r][1] != 0xFFFF and ents[r][1] < n and ents[r][1] not in seen:
+            r = ents[r][1]
+            seen.add(r)
+        b = bone.get(r)
+        if b is None or ents[r][0] not in places:
+            continue
+        d = arm_obj.matrix_world @ b.head_local - places[ents[r][0]][0].translation
+        if d.length > 1e-4:
+            out[idx] = tuple(Matrix.Translation(d) @ M for M in places[idx])
+    return out
+
+
 def _file_pieces(raw, xprbase, cat_path, cleanname, arm_obj):
     """Every declaration in the TPR, whether or not its mesh is still in the
     scene: {(object, decl): {name, names, tier, sub, bone, joint, chain,
@@ -9653,6 +9768,7 @@ def _file_pieces(raw, xprbase, cat_path, cleanname, arm_obj):
         places = _hielay_placements(raw, xprbase)
     except Exception:
         places = {}
+    places = _attached_places(raw, xprbase, places, arm_obj)
     mdlbase = _find_model_bases(raw, xprbase)[0]
     num = struct.unpack_from('>L', raw, mdlbase + 0x14)[0]
     tab = struct.unpack_from('>L', raw, mdlbase + 0x20)[0]
@@ -13955,6 +14071,10 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
             and not os.path.isfile(str(model_col.get("DOA_CAT_FILE", "")))):
         model_col["DOA_CAT_FILE"] = doa4_cat_for(_cs, src, model_col)
     raw, base_path = _source_tpr_bytes(model_col, src)
+    _rep_bones = _repair_attached_bones(next((o for o in _iter_model_objects(model_col) if o.type == 'ARMATURE'), None),
+                                        raw, 0x0C)
+    if _rep_bones:
+        print("DoA export: put back to where the file has them:", ", ".join(_rep_bones), "(and the collision shapes)")
     _LISTED_SHINE.clear()
     for _t in (GAME_SHINE_ALL, cat_shine_list(str(model_col.get("DOA_CAT_FILE", "")))) + tuple(GAME_SHINE_CHAR.values()):
         _LISTED_SHINE.update(_t)
@@ -13986,6 +14106,8 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
         try:
             _lay_ = _decl_layout(_decl_info(raw, 0x0C, _find_model_bases(raw, 0x0C)[0], _tk[0], _tk[1]))
             _plain_ = _lay_ != 'tan'
+            if len(_tk) > 2:
+                _lay_ = 'uv2'
             _nd = _add_tangent_decl(raw, 0x0C, _to, _tk, writable=_tw, like_decl=_tl)
             if _lay_ == 'uv2':
                 _tan_notes.append("object %d got a 2-UV declaration (decl %d, laid out as object %d decl %d%s) for "
@@ -14024,7 +14146,8 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
                 tk = _prop_template(raw, xprbase, False)
             if tk is None:
                 raise ValueError("%s: this model has no object to copy a prop object from" % ob_.name)
-            n_ = _add_prop_object(raw, xprbase, tk)
+            n_ = _add_prop_object(raw, xprbase, tk, uv2=not tangent and any(
+                _material_layout_need(m_) == 'uv2' for m_ in ob_.data.materials))
             prop_keys[ob_.name] = (n_, 0)
             # v3.55.0: the low-detail object of the second record pair (the
             # shipped hats have their own; one shared object crashed the game
@@ -16850,15 +16973,18 @@ def _material_shine(mat):
     the DoA Material panel, else None (keep the file's)."""
     if mat is None or not getattr(mat, "doa_shine_custom", False):
         return None
-    if "doa_shine_color" not in mat.keys():
+    if "doa_shine_color" not in mat.keys() and "doa_shine_power" not in mat.keys():
         # v3.90.3: Game shine on but no colour ever set - the panel's default
         # 0.3 grey is nobody's choice (SYD's Goth waist shone, only the belts
         # had a colour)
         return None
-    if any(k.startswith("zmb_") for k in mat.keys()):
+    if (any(k.startswith("zmb_") for k in mat.keys())
+            and all(abs(float(c) - 0.3) < 1e-3 for c in mat.doa_shine_color)):
         # v3.90.2: ZMB imports arrive with Game shine on and their source
         # game's values (Emi's face 0.3 / sharpness 3 shone all over in game).
         # They only count with a specular or env image the user added.
+        # v3.90.25: only that untouched 0.3 grey - a colour the user picked
+        # (Bloom: white, 3) was dropped too and came out black / 50
         imgs = _material_images(mat)
         if not any(imgs.get(r) is not None and tuple(imgs[r].size) != (0, 0) for r in ('specular', 'env')):
             return None
@@ -23767,6 +23893,34 @@ def _plain_decl_template(raw, xprbase, blends):
     return best[1] if best else None
 
 
+def _sub_with_uv1(sub, di, weights=None):
+    """v3.90.25: a plain declaration's bytes (position, normal, UV0) with a
+    second UV set, as every shipped 2-UV declaration has it: UV1 behind UV0
+    at 32, blend weights last. Returns (bytes, data size, vertex size)."""
+    sizes = _decl_layer_sizes(di)
+    keep = [list(l) + [sizes[l[0]]] for l in sorted(di['layers'], key=lambda l: l[0])]
+    w = next((l for l in keep if l[2] == 1), None)
+    lays = [l for l in keep if l[2] != 1]
+    uv0 = next(l for l in lays if l[2] == 5)
+    lays.append([0, uv0[1], 5, 1, 0, uv0[5]])
+    if weights is not None:
+        lays.append([0, weights[0], 1, 0, 0, weights[1]])
+    elif w is not None:
+        lays.append(w)
+    n = len(di['layers'])
+    out, pos = bytearray(sub[:0x30]), 0
+    for l in lays:
+        out += struct.pack('>2LH2B', pos, l[1], l[2], l[3], l[4])
+        pos += l[5]
+    out += bytes(sub[0x30 + n * 0x0C:0x30 + (n + 1) * 0x0C])
+    out += bytes(_align(len(out), 16) - len(out))
+    ds = len(out)
+    out += struct.pack('>2L', struct.unpack_from('>L', sub, int(di['data_size']))[0], pos)
+    struct.pack_into('>L', out, 0x00, ds)
+    struct.pack_into('>L', out, 0x10, len(lays) + 1)
+    return out, ds, pos
+
+
 def _uv2_decl_template(raw, xprbase, blends):
     """v3.80.0: (object, decl) whose layout a new 2-UV declaration copies
     (shaders 0x28 / 0x0C): position, normal, two UV sets, no tangents; one
@@ -23798,6 +23952,19 @@ def _uv2_decl_template(raw, xprbase, blends):
                 rank = (0 if w == bool(blends) else 1, 0 if sh == 0x28 else 1, int(di['vsize']))
                 if best is None or rank < best[0]:
                     best = (rank, (k, d))
+            except Exception:
+                continue
+    if best is None:
+        # v3.90.25: none in this model (kas02): a plain one, _add_tangent_decl
+        # gives it the second UV set
+        for k in range(num):
+            try:
+                di = _decl_info(raw, xprbase, mdl, k, 0)
+                if _decl_layout(di) != 'uv1' or any(u == 1 for _o, _dt, u, _l, _p in di['layers']):
+                    continue
+                mbs = _decl_material_blocks(raw, di['objbase'], 0)
+                if mbs and struct.unpack_from('>L', raw, mbs[0] + 0x30)[0] == 0x20:
+                    return (k, 0, 'uv1+')
             except Exception:
                 continue
     return best[1] if best else None
@@ -23845,7 +24012,9 @@ def _add_tangent_decl(raw, xprbase, obj, tkey, writable=False, like_decl=0):
             struct.pack_into('>2LH2B', sub_t, 0x30 + j * 0x0C, l[0], l[1], l[2], l[3], l[4])
         struct.pack_into('>L', sub_t, dt['data_size'] + 4, vs_new)
     ds_t = int(dt['data_size'])
-    if own_w is not None and not any(l[2] == 1 for l in lays):
+    if len(tkey) > 2:
+        sub_t, ds_t, vs_new = _sub_with_uv1(raw[dt['subbase']:dt['subbase'] + dt['data_size'] + 8], dt, own_w)
+    elif own_w is not None and not any(l[2] == 1 for l in lays):
         # v3.80.0: the template has no blend weights (tin01's 2-UV face
         # declaration) but the piece blends: its weights element is added
         # after the others, as every shipped weighted declaration has it
@@ -23969,7 +24138,7 @@ class _NeedTangentDecls(Exception):
         self.objs = objs
 
 
-def _add_prop_object(raw, xprbase, k):
+def _add_prop_object(raw, xprbase, k, uv2=False):
     """A new object at the end of the TPR copied from object k's layout: one
     decl with new VBUF / IBUF resources (the last of each, as the game counts
     them), one material block, an ObjInfo with one record and a root Hie
@@ -23993,6 +24162,13 @@ def _add_prop_object(raw, xprbase, k):
     ilist, _ires = _add_buffer_entry(raw, xprbase, b'IBUF', idesc)
     tm = _find_model_bases(raw, xprbase)[1]
     vs = int(di['vsize'])
+    if uv2:             # v3.90.25: a second UV set (shaders 0x0C / 0x28)
+        gt = struct.unpack_from('>L', gd_bytes, 0x20)[0]
+        so = struct.unpack_from('>L', gd_bytes, gt)[0]
+        nsub, _ds, vs = _sub_with_uv1(bytes(gd_bytes[so:so + di['data_size'] + 8]), di)
+        gd_bytes = gd_bytes[:so] + nsub
+        gd_bytes += bytes(_align(len(gd_bytes), 16) - len(gd_bytes))
+        struct.pack_into('>L', gd_bytes, 0x10, len(gd_bytes))
     vres = _read_resource_data_offsets(raw, xprbase)[2][vlist]
     ires = _read_resource_data_offsets(raw, xprbase)[3][ilist]
     _append_resource(raw, vres, bytes(vs * 3), xprbase, tm, declared_size=_align(vs * 3, 16) + 2)
