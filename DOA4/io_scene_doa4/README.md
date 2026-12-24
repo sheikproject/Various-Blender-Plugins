@@ -161,4 +161,3 @@ The panels in the sidebar.
 - A new panel goes in `ui/`. A panel only shows things; the work is done elsewhere.
 - Raise `version` in `__init__.py`. The message after an export shows it.
 
-To make the file people install, zip the `io_scene_doa4` folder itself, without its `__pycache__` folders.
