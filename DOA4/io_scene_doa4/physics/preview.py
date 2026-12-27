@@ -176,7 +176,7 @@ def _phys_build(arm_obj, scene=None):
         clean = str(col.get("DOA_MODEL_NAME", os.path.splitext(os.path.basename(src))[0]))
         pieces = _file_pieces(raw, 0x0C, cat, clean, arm_obj)
     except Exception as exc:
-        print("DoA physics preview: %s" % exc)
+        print("DOA4 physics preview: %s" % exc)
         return None
     by_joint = {}
     for k, pc in sorted(pieces.items()):
@@ -322,7 +322,7 @@ def _phys_coll_refresh(arm_obj, st, force=False):
                 c['shapes'] = [(e[0], e[1], struct.unpack_from('>6f', e, 4))
                                for e in _coll_live_list(arm_obj, clean, cache, lo_)] if lo_ else []
             except Exception as exc:
-                print("DoA physics preview: collisions of file chain %s: %s" % (c.get('cid'), exc))
+                print("DOA4 physics preview: collisions of file chain %s: %s" % (c.get('cid'), exc))
             continue
         bones = bmap.get(c.get('cid'))
         if not bones:
@@ -331,7 +331,7 @@ def _phys_coll_refresh(arm_obj, st, force=False):
             plan = _newchain_coll_plan(arm_obj, clean, st.get('cat', b''), objs, c['cid'], bones, c['bone'],
                                        c['len'], cache)
         except Exception as exc:
-            print("DoA physics preview: collisions of chain %s: %s" % (c.get('cid'), exc))
+            print("DOA4 physics preview: collisions of chain %s: %s" % (c.get('cid'), exc))
             continue
         c['shapes'] = [(e[0], e[1], struct.unpack_from('>6f', e, 4)) for e, _src in plan]
 

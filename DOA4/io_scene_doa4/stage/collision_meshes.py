@@ -5,7 +5,7 @@ import numpy as np
 
 from .collision_grid import _coll_angle_u16, _coll_tri_count
 from .collision_kinds import (
-    COLL_FLOOR_CLASSES, COLL_WALL_CLASSES, COLL_WALL_HEIGHT, _FENCE_KINDS, _coll_attr, _coll_display,
+    COLL_DROP_HEIGHT, COLL_DROP_VALUE, COLL_FLOOR_CLASSES, COLL_WALL_CLASSES, COLL_WALL_HEIGHT, _FENCE_KINDS, _coll_attr, _coll_display,
     _coll_floor_classes, _coll_set_face_materials, _coll_tag, _coll_value_of, _coll_wall_class,
     _coll_world_co, _i32)
 
@@ -251,6 +251,28 @@ def _coll_wall_data(obs, orig_verts, orig_recs, kind):
     if orig_recs:
         common = (int(orig_recs[0][3]), int(orig_recs[0][4])) if kind == 'wall' else int(orig_recs[0][3])
     faces = []
+    # A new drop edge lies under the floor, each end from the face's foot there (v4.1.5). Where it meets a wall
+    # both use one point: it must keep the edge's height, or that end of the edge acts as a wall (v4.1.1)
+    drop_top, spot = {}, lambda x, z: (round(x, 3), round(z, 3))
+
+    def top_over(co, verts, k):
+        """The face's height over its corner k. On sloped ground the two ends differ (v4.1.3: both got the higher
+        one, and an end over 1.2 m acts as a wall)."""
+        over = [float(co[j, 2]) for j in verts if np.hypot(co[j, 0] - co[k, 0], co[j, 1] - co[k, 1]) < 0.01]
+        return max(over) if max(over) - min(float(co[j, 2]) for j in verts) > 0.3 else max(float(co[j, 2]) for j in verts)
+    for ob in obs if kind == 'wall' else ():
+        me = ob.data
+        co, _M = _coll_world_co(ob)
+        nvi = _coll_attr(me, "doa_vi", -1, len(me.vertices))
+        slot_val = [_coll_value_of(s.material, kind) for s in ob.material_slots]
+        for p in me.polygons:
+            val = slot_val[p.material_index] if p.material_index < len(slot_val) else None
+            if val is None or tuple(val[1]) != COLL_DROP_VALUE or any(int(nvi[k]) >= 0 for k in p.vertices):
+                continue
+            for k in p.vertices:
+                foot = min(float(co[j, 2]) for j in p.vertices if np.hypot(co[j, 0] - co[k, 0], co[j, 1] - co[k, 1]) < 0.01)
+                q = spot(float(co[k, 0]), -float(co[k, 1]))
+                drop_top[q] = min(drop_top.get(q, 1e9), foot + COLL_DROP_HEIGHT)
     for oi, ob in enumerate(obs):
         me = ob.data
         co, M = _coll_world_co(ob)
@@ -275,14 +297,16 @@ def _coll_wall_data(obs, orig_verts, orig_recs, kind):
             n = M[:3, :3] @ np.array(p.normal)
             faces.append((oi, v[i0], v[i1], val, int(rec[p.index]) - 1, (n[0], -n[1])))
             bottoms.update((v[i0], v[i1]))
-            top = max(float(co[k, 2]) for k in v)
             for k in (v[i0], v[i1]) if isinstance(val, tuple) and (int(val[0]) >> 8) in _FENCE_KINDS else ():
+                top = top_over(co, v, k)
                 if top - float(co[k, 2]) > 0.3:
                     tops[k] = max(tops.get(k, top), top)
 
         def h_of(i, x, z):
             if i in tops and int(nvi[i]) < 0:          # A new fence-kind wall's top
                 return float(np.float32(tops[i]))
+            if int(nvi[i]) < 0 and spot(x, z) in drop_top:
+                return float(np.float32(drop_top[spot(x, z)]))
             h = hh[i]
             if h == h:
                 return float(np.float32(h))

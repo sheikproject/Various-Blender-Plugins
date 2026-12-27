@@ -47,6 +47,19 @@ class DOA_PG_settings(bpy.types.PropertyGroup):
         name="Replaces stage", default='SAME',
         description="The stage of the game this one takes the place of. The unused stages do not replace anything",
         items=STAGE_SLOT_ENUM)
+    stage_name: StringProperty(
+        name="Stage name", default="",
+        description="The new stage's name in the game's stage select. Its files are named after it too")
+    stage_picture: StringProperty(
+        name="Picture", default="", subtype='FILE_PATH',
+        description="A picture for the stage select. The game shows it 160 x 96 pixels big. Empty: no picture of its own")
+    stage_below: StringProperty(
+        name="Stage below", default="",
+        description="Name of the new stage the fighters land in when they fall off this one or its floor breaks. "
+                    "Empty: there is none")
+    stage_hidden: BoolProperty(
+        name="Only reached by falling", default=False,
+        description="Turn this on for a stage that is below another one. The stage select does not show it then")
     stage_patches: EnumProperty(
         name="Loaded by", default='DOA4MODS',
         items=[('DOA4MODS', "doa4mods plugin", "Writes the stage and a small settings file for the doa4mods plugin. "
@@ -91,7 +104,7 @@ def _stage_slot_items():
         _STAGE_SLOT_ITEMS.append(('SAME', "Same as source", "Write the stage as the stage it was imported from"))
         for c in sorted(STAGE_SLOT_IDS, key=lambda c: STAGE_SLOT_IDS[c]):
             _STAGE_SLOT_ITEMS.append((c, "%s (0x%02X)" % (c, STAGE_SLOT_IDS[c]), "Replace stage %s" % c))
-        for c in sorted(FREE_STAGE_SLOTS, key=lambda c: FREE_STAGE_SLOTS[c][0]):
+        for c in sorted((c for c in FREE_STAGE_SLOTS if c != 'NEW'), key=lambda c: FREE_STAGE_SLOTS[c][0]):
             _STAGE_SLOT_ITEMS.append((c, "%s (0x%02X, free)" % (c, FREE_STAGE_SLOTS[c][0]),
                                       "Unused stage id %s: draws %d objects; the xex gets its collision start"
                                       % (c, len(FREE_STAGE_SLOTS[c][2]))))

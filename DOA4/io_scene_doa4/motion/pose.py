@@ -254,7 +254,7 @@ def _mot_placements(arm_obj, prefix):
         clean = str(col.get("DOA_MODEL_NAME", os.path.splitext(os.path.basename(src))[0]))
         pieces = _file_pieces(raw, 0x0C, cat, clean, arm_obj)
     except Exception as exc:
-        print("DoA motion: no piece placements (%s)" % exc)
+        print("DOA4 motion: no piece placements (%s)" % exc)
         return {}
     out = {}
     for pass_ in (0, 1):

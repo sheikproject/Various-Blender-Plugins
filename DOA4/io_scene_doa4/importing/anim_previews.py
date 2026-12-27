@@ -107,6 +107,6 @@ def _make_anim_texture_previews(model_collection):
                 md[item.identifier] = n
         ob["DOA_ANIM_FRAMES"] = n
         made += 1
-        print("DoA import: animated texture - '%s': %d frames (preview '%s' plays them; the frames stay "
+        print("DOA4 import: animated texture - '%s': %d frames (preview '%s' plays them; the frames stay "
               "in '%s')" % (ob.name, n, pv.name, ob.name))
     return made

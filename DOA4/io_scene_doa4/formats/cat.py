@@ -35,7 +35,7 @@ def find_cat_for_tpr(filename, model_root=None):
         cats = []
 
     if len(cats) == 1:
-        print("DoA: using fallback CAT:", cats[0])
+        print("DOA4: using fallback CAT:", cats[0])
         return cats[0]
     if cats:
         # Prefer a CAT whose basename matches the TPR model name after common
@@ -48,7 +48,7 @@ def find_cat_for_tpr(filename, model_root=None):
 
 
 def parse_cat(filename):
-    """Read the skeleton/model classification block used by DoA TPR files.
+    """Read the skeleton/model classification block used by DOA4 TPR files.
 
     CAT parsing is deliberately isolated from the global TPR fread context.
     The original importer temporarily swapped fglb["file"], which could

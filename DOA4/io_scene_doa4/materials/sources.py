@@ -72,7 +72,7 @@ def _material_texture_sources(mat):
 
 
 def _material_images(mat):
-    """{role: image} for a material, from the BSDF wiring, the DoA role tags
+    """{role: image} for a material, from the BSDF wiring, the DOA4 role tags
     and, for unwired image nodes, the image name (_n / normal, _s / spec)."""
     info = _material_texture_sources(mat)
     if mat is None or not mat.use_nodes or mat.node_tree is None:

@@ -3,10 +3,40 @@
 from pathlib import Path
 import os
 
+import bpy
+import numpy as np
+
+from . import stagecard
+from .hide import add_hide_block
 from .xex_patches import COLL_COUNT_SITES, FREE_STAGE_SLOTS
 
 
-def _stage_doa4mods_section(report, out, src, stage_slot, stage_menu, dat_outs):
+def _stage_file_code(name):
+    """"The White Storm" -> "The_White_Storm": the name in a new stage's files and section."""
+    code = "_".join("".join(c if c.isascii() and c.isalnum() else " " for c in str(name or '')).split())
+    if not code:
+        raise ValueError("a new stage needs a name: type it in Stage name")
+    return code[:28]
+
+
+def _picture(path):
+    """a picture file as height x width x 3, 0 - 255, first row on top"""
+    im = bpy.data.images.load(path, check_existing=False)
+    try:
+        w, h = im.size
+        if not w or not h:
+            raise ValueError("the stage picture could not be opened: %s" % path)
+        a = np.empty(w * h * im.channels, np.float32)
+        im.pixels.foreach_get(a)
+        a = a.reshape(h, w, im.channels)[::-1]
+        a = a[..., :3] if im.channels > 2 else np.repeat(a[..., :1], 3, 2)
+        return np.clip(a * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    finally:
+        bpy.data.images.remove(im)
+
+
+def _stage_doa4mods_section(report, out, src, stage_slot, stage_menu, dat_outs, stage_name='', stage_picture='',
+                            stage_below='', stage_hidden=False):
     """A stage for the doa4mods plugin: no xex patch; a doa4lr.ini section
     (stage code, the files, the select picture) beside the files, to copy into the
     mods folder's doa4lr.ini with them. doa4mods books bigger files itself; a free
@@ -14,6 +44,9 @@ def _stage_doa4mods_section(report, out, src, stage_slot, stage_menu, dat_outs):
     src_code = os.path.splitext(os.path.basename(src))[0][len("stage_"):]
     code = stage_slot or src_code
     tpr = os.path.basename(str(out))
+    new = stage_slot == 'NEW'
+    if new:
+        code = _stage_file_code(stage_name)
     dat = os.path.basename(dat_outs[0]) if dat_outs else "s%s_dat.bin" % code
     if not dat_outs:
         # no collision objects in the scene: the source's dat goes along unchanged
@@ -24,11 +57,27 @@ def _stage_doa4mods_section(report, out, src, stage_slot, stage_menu, dat_outs):
         if os.path.isfile(dsrc) and os.path.normcase(os.path.abspath(dsrc)) != os.path.normcase(os.path.abspath(dout)):
             Path(dout).write_bytes(Path(dsrc).read_bytes())
     pic = stage_menu if stage_menu and stage_menu != 'NONE' else ''
-    lines = ["[stage_%s]" % code.lower(), "stage   = %s" % code, "tpr     = %s" % tpr, "dat     = %s" % dat]
+    lines = ["[stage_%s]" % code.lower(), "stage   = %s" % (stage_slot if new else code), "tpr     = %s" % tpr,
+             "dat     = %s" % dat]
+    if new:
+        lines.insert(2, "name    = %s" % " ".join(str(stage_name).split()))
+        # its name and picture for the stage select, in one file
+        rgb = None
+        if stage_picture:
+            if not os.path.isfile(stage_picture):
+                raise ValueError("the stage picture was not found: %s" % stage_picture)
+            rgb = stagecard.fit(_picture(stage_picture))
+        card = "stage_%s.dsc" % code
+        Path(os.path.dirname(str(out)), card).write_bytes(stagecard.make(rgb, stage_name))
+        lines.insert(3, "card    = %s" % card)
+        if stage_below:
+            lines += ["below   = stage_%s" % _stage_file_code(stage_below).lower(), "fall    = 0 -32 26 0"]
+        if stage_hidden:
+            lines.append("select  = 0")
     if pic:
         lines.append("picture = %s" % pic)
     # A free stage's own collision (doa4mods 0.50 builds its start from these)
-    _st = (report.get('_xex', {}).get(dat) or {}).get('start') if stage_slot in FREE_STAGE_SLOTS else None
+    _st = (report.get('_xex', {}).get('sNEW_dat.bin' if new else dat) or {}).get('start') if stage_slot in FREE_STAGE_SLOTS else None
     if _st and _st.get('offset') is not None:
         x0, z0, cs, _cz, nx, nz = _st['layout']
         lines.append("collision = 0x%X %d %d %d %g %g %g %d %d %g" % (
@@ -60,9 +109,19 @@ def _stage_doa4mods_section(report, out, src, stage_slot, stage_menu, dat_outs):
     lines += _counts
     ini =os.path.join(os.path.dirname(str(out)), "%s.doa4lr.ini" % os.path.splitext(tpr)[0])
     Path(ini).write_text(chr(10).join(lines) + chr(10))
-    report['warnings'].append("doa4mods: copy %s and %s into the DOA4Mods folder and the section in %s into its "
-                              "doa4lr.ini (the game's xex is not changed)" % (tpr, dat, os.path.basename(ini)))
-    if stage_slot in FREE_STAGE_SLOTS:
+    if not new:
+        report['warnings'].append("doa4mods: copy %s and %s into the DOA4Mods folder and the section in %s into its "
+                                  "doa4lr.ini (the game's xex is not changed)" % (tpr, dat, os.path.basename(ini)))
+    if new:
+        dpath = os.path.join(os.path.dirname(str(out)), dat)
+        if os.path.isfile(dpath):
+            add_hide_block(str(out), dpath, _st, report)
+        report['warnings'].append("doa4mods: this is a new stage, it replaces nothing. Add it with FROM FILES in "
+                                  "the mod manager's STAGES tab. It needs doa4mods 1.17 or later")
+        if not _st or _st.get('offset') is None:
+            report['warnings'].append("doa4mods: the new stage has no collision objects - you fight on an endless "
+                                      "flat floor")
+    elif stage_slot in FREE_STAGE_SLOTS:
         if stage_slot == 'LOB':
             report['warnings'].append("doa4mods: LOB is not offered by doa4mods (its stage code differs between the "
                                       "game's releases) - pick another free slot")

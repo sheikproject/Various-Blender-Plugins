@@ -38,6 +38,10 @@ class EXPORT_OT_tpr(bpy.types.Operator, ExportHelper):
                                          "(empty: the default.xex in or above the stage's folder)")
     stage_slot: StringProperty(name="Stage slot", default="")
     stage_menu: StringProperty(name="Menu entry", default="NONE")
+    stage_name: StringProperty(name="Stage name", default="")
+    stage_picture: StringProperty(name="Picture", default="")
+    stage_below: StringProperty(name="Stage below", default="")
+    stage_hidden: BoolProperty(name="Only reached by falling", default=False)
     stage_patches: StringProperty(name="Game patches", default="DOA4MODS")
     stage_split: FloatProperty(name="Split triangles over (m)", default=0.0, min=0.0)
     stage_keep: StringProperty(name="Keep stage objects", default="")
@@ -60,11 +64,13 @@ class EXPORT_OT_tpr(bpy.types.Operator, ExportHelper):
             rep = export_model(context, col, self.filepath, self.allow_grow, self.write_textures, self.lod_mode,
                                self.remove_unused, self.game_xex,
                                '' if self.stage_slot in ('', 'SAME') else self.stage_slot, self.stage_menu,
+                               stage_name=self.stage_name, stage_picture=bpy.path.abspath(self.stage_picture),
+                               stage_below=self.stage_below, stage_hidden=self.stage_hidden,
                                stage_patches=self.stage_patches, stage_split=self.stage_split,
                                stage_keep=self.stage_keep, stage_cull=self.stage_cull)
-            print("DoA export:", json.dumps({k: v for k, v in rep.items() if k != 'warnings' and not k.startswith('_')}, default=str))
+            print("DOA4 export:", json.dumps({k: v for k, v in rep.items() if k != 'warnings' and not k.startswith('_')}, default=str))
             for w in rep['warnings']:
-                print("DoA export warning:", w)
+                print("DOA4 export warning:", w)
             grown = rep['size_after'] - rep['size_before']
             msg = ("TPR export (plugin %d.%d.%d): " % tuple(bl_info["version"])) + ("%d pieces written, %d hidden, %d new materials, %d new textures, "
                    "%d textures updated; %s" % (
@@ -102,7 +108,7 @@ class EXPORT_OT_tpr(bpy.types.Operator, ExportHelper):
 class EXPORT_OT_tpr_material_audit(bpy.types.Operator):
     """Print the imported material texture roles to the Blender console."""
     bl_idname = "object.doa_tpr_material_audit"
-    bl_label = "Audit DoA TPR Material Maps"
+    bl_label = "Audit DOA4 TPR Material Maps"
     bl_description = "Print what each texture of the model is used for to Blender's console"
 
     def execute(self, context):
@@ -110,7 +116,7 @@ class EXPORT_OT_tpr_material_audit(bpy.types.Operator):
         if ob is None:
             self.report({'ERROR'}, "Select an imported TPR mesh")
             return {'CANCELLED'}
-        print("\n=== DoA material audit: %s ===" % ob.name)
+        print("\n=== DOA4 material audit: %s ===" % ob.name)
         for slot_index, slot in enumerate(ob.material_slots):
             mat = slot.material
             print("Material", slot_index, mat.name if mat else '<none>')

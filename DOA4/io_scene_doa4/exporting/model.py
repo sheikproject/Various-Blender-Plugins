@@ -29,7 +29,8 @@ from .scene import (
     _world_matrix)
 from .tangents import (
     _NeedTangentDecls, _add_tangent_decl, _make_decl_writable, _plain_decl_template, _prop_template,
-    _resequence_vbufs, _tangent_template, _uv2_decl_template)
+    _resequence_vbufs, _tangent_template, _uv2_decl_template,
+    _color_decl_template, _is_color_decl)
 from .textures import (
     _WRITABLE_TEXTURE_FORMATS, _add_textures, _image_rgba, _linear_to_srgb, _normal_alpha_mask,
     _normal_map_pixels, _repair_normals, _write_texture)
@@ -71,9 +72,10 @@ from ..physics.collision_shapes import (
     _write_cat_collisions, parse_cat_collision_lists)
 from ..physics.model_cat import _model_cat
 from ..physics.new_chains import _add_new_chains, _newchain_defs
+from ..physics.taunt_effects import _add_effects_to_cat, _pictures_glow, effect_defs, effect_objects
 from ..physics.props import _add_prop_object, _add_props_to_cat
 from ..stage.collision_export import _coll_imported_parts, export_stage_collision
-from ..stage.mod_files import _stage_doa4mods_section
+from ..stage.mod_files import _stage_doa4mods_section, _stage_file_code
 from ..stage.stage_objects import (
     STAGE_ALWAYS_DRAWN_OBJECTS, STAGE_BACKGROUND_OBJECTS, STAGE_DRAWN_OBJECTS, STAGE_EFFECT_OBJECTS,
     STAGE_NOT_DRAWN_OBJECTS)
@@ -126,7 +128,8 @@ def _parse_index_list(text):
 
 
 def _export_model_impl(context, model_col, out_path, allow_grow=True, write_textures=True, lod_mode='OFF',
-                       remove_unused=True, game_xex='', stage_slot='', stage_menu='NONE', _tangent_objs=None,
+                       remove_unused=True, game_xex='', stage_slot='', stage_menu='NONE', stage_name='', stage_picture='', stage_below='', stage_hidden=False,
+                       _tangent_objs=None,
                        stage_patches='DOA4MODS', stage_split=0.0, stage_keep='',
                        stage_cull='MATERIAL'):
     """Export every mesh in the model's collections into the TPR.
@@ -151,7 +154,11 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
     if stage_slot and not os.path.basename(src).lower().startswith("stage_"):
         stage_slot = ''
     if stage_slot:
-        out_path = os.path.join(os.path.dirname(str(out_path)), "stage_%s.tpr" % stage_slot)
+        if stage_slot == 'NEW' and stage_patches != 'DOA4MODS':
+            raise ValueError("a new stage only works with the doa4mods plugin: set Loaded by to it")
+        # A new stage's files carry its own name, so several can be in the mods folder
+        _file_code = _stage_file_code(stage_name) if stage_slot == 'NEW' else stage_slot
+        out_path = os.path.join(os.path.dirname(str(out_path)), "stage_%s.tpr" % _file_code)
     _stage_key = ("stage_" + stage_slot) if stage_slot else os.path.splitext(os.path.basename(src))[0]
     export_options.is_stage = _stage_key.lower().startswith("stage_")
     export_options.stage_cull = stage_cull if export_options.is_stage else 'MATERIAL'
@@ -167,7 +174,7 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
     _rep_bones = _repair_attached_bones(next((o for o in _iter_model_objects(model_col) if o.type == 'ARMATURE'), None),
                                         raw, 0x0C)
     if _rep_bones:
-        print("DoA export: put back to where the file has them:", ", ".join(_rep_bones), "(and the collision shapes)")
+        print("DOA4 export: put back to where the file has them:", ", ".join(_rep_bones), "(and the collision shapes)")
     _LISTED_SHINE.clear()
     for _t in (GAME_SHINE_ALL, cat_shine_list(_model_cat(model_col))) + tuple(GAME_SHINE_CHAR.values()):
         _LISTED_SHINE.update(_t)
@@ -199,10 +206,14 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
         try:
             _lay_ = _decl_layout(_decl_info(raw, 0x0C, _find_model_bases(raw, 0x0C)[0], _tk[0], _tk[1]))
             _plain_ = _lay_ != 'tan'
+            _painted_ = len(_tk) > 2 and _tk[2] == 'col'
             if len(_tk) > 2:
                 _lay_ = 'uv2'
-            _nd = _add_tangent_decl(raw, 0x0C, _to, _tk, writable=_tw, like_decl=_tl)
-            if _lay_ == 'uv2':
+            _nd = _add_tangent_decl(raw, 0x0C, _to, _tk[:2] if _painted_ else _tk, writable=_tw, like_decl=_tl)
+            if _painted_:
+                _tan_notes.append("object %d got a declaration with vertex colours (decl %d, laid out as object %d decl "
+                                  "%d) for its painted light" % (_to, _nd, _tk[0], _tk[1]))
+            elif _lay_ == 'uv2':
                 _tan_notes.append("object %d got a 2-UV declaration (decl %d, laid out as object %d decl %d%s) for "
                                   "its materials with a specular / environment map and no normal map (shaders 0x28 / "
                                   "0x0C read that layout only)" % (_to, _nd, _tk[0], _tk[1], ", writable" if _tw else ""))
@@ -258,6 +269,21 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
                 report_notes_ = "%s: no plain object to copy the low-detail prop from - it uses the high one's layout"
                 _prop_notes.append(report_notes_ % ob_.name)
             prop_low[ob_.name] = (_add_prop_object(raw, xprbase, tk_low), 0)
+    # The pictures of the taunt effects: an object each, drawn only by the effect's own record
+    taunt_fx = []                       # (effect, its places, its objects)
+    for fx_, (pics_, places_) in effect_objects(model_objects).items():
+        pics_ = [o for o in pics_ if 'DOA_OBJECT_INDEX' not in o]
+        if not pics_ or not places_:
+            if pics_ or places_:
+                _prop_notes.append("taunt %s: %s - it is left out" % (fx_.lower(), "nothing says where it goes" if pics_
+                                                                      else "its picture is gone"))
+            continue
+        for ob_ in pics_:
+            tk = _prop_template(raw, xprbase, False)
+            if tk is None:
+                raise ValueError("%s: this model has no object to copy a taunt effect's picture from" % ob_.name)
+            prop_keys[ob_.name] = (_add_prop_object(raw, xprbase, tk), 0)
+        taunt_fx.append((fx_, places_, [prop_keys[o.name][0] for o in pics_]))
     _prop_objs = {k[0] for k in prop_keys.values()} | {k[0] for k in prop_low.values()}
     # stage collision objects (DOA_COLL_KIND) are reference data for the
     # sXX_dat.bin, never model geometry
@@ -638,6 +664,8 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
             if k_ is not None and k_ in pieces:
                 pieces[k_]['placement'] = Matrix.Translation(pivot)
                 pieces[k_]['name'] = nm_
+        if po_.get("DOA_FIRE_PICTURE"):
+            continue
         bname = str(po_.get("DOA_PROP_BONE", "Head"))
         bone = next((b for b in arm_obj.data.bones if b.name.endswith("-" + bname) and "DOA_HIELAY_INDEX" in b
                      and not b.name.startswith(("lo-", "sh-"))), None) if arm_obj is not None else None
@@ -1649,6 +1677,29 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
                 return sum(1 for _o, _d, u_, _l, _p in _decl_info(raw, xprbase, mdlbase, k[0], k[1])['layers'] if u_ == 5)
             except Exception:
                 return 0
+        # An object marked DOA_VERTEX_COLORS is drawn with its painted light (shader 4), which only a
+        # position / colour / UV declaration has: its faces go to one, or it is added (the export runs again)
+        _need_col, _mdlc = {}, _find_model_bases(raw, xprbase)[0]
+        for key in sorted(contributions):
+            for ob, polys, owner in list(contributions[key]):
+                if not ob.get("DOA_VERTEX_COLORS") or key not in pieces or _is_color_decl(raw, xprbase, _mdlc, *key):
+                    continue
+                sib = next((k for k in sorted(pieces) if k[0] == key[0] and _is_color_decl(raw, xprbase, _mdlc, *k)), None)
+                if sib is None:
+                    _ck = _color_decl_template(raw, xprbase)
+                    if _ck is not None and (key[0], 'col') not in (_tangent_objs or {}):
+                        _need_col[(key[0], 'col')] = (_ck, False, key[1])
+                    else:
+                        report['warnings'].append("%s: this stage has no object with vertex colours to copy, its painted "
+                                                  "light is lost" % ob.name)
+                    continue
+                contributions.setdefault(sib, []).append((ob, list(polys), False))
+                polys[:] = []
+            contributions[key] = [c for c in contributions[key] if c[1] or c[2]]
+            if not contributions[key]:
+                del contributions[key]
+        if _need_col:
+            raise _NeedTangentDecls(_need_col)
         _need_plain = {}
         _xl_cache = {}
 
@@ -2699,11 +2750,12 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
             md.show_viewport = True
         context.view_layer.update()
 
-    if remove_unused and os.path.basename(src).lower().startswith('stage_'):
+    if remove_unused and os.path.basename(src).lower().startswith('stage_') and stage_slot != 'NEW':
         # Never on stages - KYN with 171 of 213 textures and its
         # unused material blocks removed crashed on load, and with
         # them it loads. Stage code reaches blocks /
-        # textures by number.
+        # textures by number. A new stage (v4.1.4) runs no code of the stage it was
+        # made from, so nothing of that one stays in its file.
         remove_unused = False
         report['warnings'].append("Stage: 'Only used materials' is not applied to stages (the stage's code uses "
                                   "its blocks and textures by number); hidden pieces still give their space back")
@@ -2731,6 +2783,7 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
                                   "%d node matrices set to identity" % (
                                       ", ".join(str(o_) for o_ in report['_stage_world_objs']), _n_))
     _n_seq = _resequence_vbufs(raw, xprbase)
+    _pictures_glow(raw, xprbase, [k for _fx, _at, objs_ in taunt_fx for k in objs_])
     if _n_seq:
         report['warnings'].append("%d vertex buffers put back in the game's order (the order of the "
                                   "declarations)" % _n_seq)
@@ -2869,6 +2922,10 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
             new_cat, bytes(raw), xprbase, swing_out, _defs, report)
         # Detachable props
         new_cat, report['cat_props'] = _add_props_to_cat(new_cat, prop_defs, report)
+        # Effects while taunting
+        if taunt_fx:
+            new_cat, report['cat_taunt'] = _add_effects_to_cat(
+                new_cat, [f for fx_, at_, objs_ in taunt_fx for f in effect_defs(fx_, at_, objs_, arm_obj, report)], report)
         # Morphs of pieces replaced by new meshes
         report['cat_morphs_rebuilt'] = 0
         if mpp_replaced or mpp_points:
@@ -2935,7 +2992,7 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
         present = {(int(ob['DOA_COLL_SECTION']), int(ob.get('DOA_COLL_PART', 0 if ob.get('DOA_COLL_KIND') == 'mesh'
                                                                else 3))) for ob in obs}
         cleared = _coll_imported_parts(base_dat) - present
-        dat_out = str(out.with_name(("s%s_dat.bin" % stage_slot) if stage_slot else os.path.basename(dat_src)))
+        dat_out = str(out.with_name(("s%s_dat.bin" % _file_code) if stage_slot else os.path.basename(dat_src)))
         if os.path.normcase(os.path.abspath(dat_out)) == os.path.normcase(os.path.abspath(dat_src))                 and not os.path.isfile(dat_src + ".orig"):
             Path(dat_src + ".orig").write_bytes(Path(dat_src).read_bytes())
             base_dat = dat_src + ".orig"
@@ -2947,12 +3004,13 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
     if os.path.basename(str(out)) in STAGE_FILE_SIZE_SITES and not _mods:
         _stage_sizes_apply_xex(report, [str(out)] + dat_outs, (os.path.dirname(str(out)), os.path.dirname(src)))
     if _mods:
-        _stage_doa4mods_section(report, out, src, stage_slot, stage_menu, dat_outs)
+        _stage_doa4mods_section(report, out, src, stage_slot, stage_menu, dat_outs, stage_name, stage_picture, stage_below,
+                                 stage_hidden)
     # A free slot in the versus stage menu
     if not _mods and stage_slot in FREE_STAGE_SLOTS and stage_menu and stage_menu != 'NONE':
         xp = report.get('_game_xex') or _xex_find(os.path.dirname(str(out)), os.path.dirname(src))
         if not xp or not os.path.isfile(xp):
-            raise ValueError("Stage menu: no default.xex found - set DoA > Export > Game xex")
+            raise ValueError("Stage menu: no default.xex found - set DOA4 > Export > Game xex")
         toml, n = _xex_stage_menu(xp, stage_menu, FREE_STAGE_SLOTS[stage_slot][0], report)
         if n:
             Path(str(out.with_name("stage_%s.menu.patch.toml" % stage_slot))).write_text(toml)

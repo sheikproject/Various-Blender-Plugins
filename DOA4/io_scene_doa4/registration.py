@@ -27,6 +27,7 @@ from .physics.joint_weights import DOA_OT_blend_joints
 from .physics.preview import (
     DOA_OT_phys_preview_reset, _PHYS_PREVIEW, _doa_phys_depsgraph, _doa_phys_frame, _doa_phys_timer,
     _phys_on, _phys_preview_toggle)
+from .physics.taunt_effects import DOA_OT_taunt_effect
 from .physics.props import DOA_OT_prop
 from .stage.collision_make import DOA_OT_coll_make, DOA_OT_coll_toggle
 from .ui.panel_material import DOA_PT_material
@@ -40,7 +41,7 @@ CLASSES = (DOA_PG_settings, DOA_PG_anim_frame, IMPORT_OT_tpr, IMPORT_OT_doa_mot,
            EXPORT_OT_tpr, EXPORT_OT_tpr_material_audit,
            DOA_OT_coll_make, DOA_OT_coll_toggle, DOA_OT_coll_show, DOA_OT_coll_add_shape, DOA_OT_phys_chain, DOA_OT_mesh_chain, DOA_OT_chain_from_original, DOA_OT_attach_foreign, DOA_OT_make_cloth, DOA_OT_cloth_pin, DOA_OT_cloth_wind_add, DOA_OT_cloth_preset, DOA_PG_face_shape, DOA_OT_face_area, DOA_OT_face_load, DOA_OT_face_build, DOA_OT_face_clear, DOA_OT_blend_joints,
            DOA_OT_bust_bones, DOA_OT_weight_bust, DOA_OT_chain_gravity, DOA_OT_chain_preset, DOA_OT_orig_cloth_preset,
-           DOA_OT_anim_load, DOA_OT_anim_clear, DOA_OT_prop,
+           DOA_OT_anim_load, DOA_OT_anim_clear, DOA_OT_prop, DOA_OT_taunt_effect,
            DOA_PT_main, DOA_PT_motion, DOA_PT_material, DOA_PT_collision, DOA_PT_weights, DOA_OT_select_chain, DOA_PT_physics, DOA_PT_phys_new, DOA_PT_phys_orig,
            DOA_PT_phys_coll, DOA_OT_shape_make, DOA_PT_shapes, DOA_PT_face,
            DOA_PT_export)
@@ -59,7 +60,7 @@ def _doa_on_load(_dummy=None):
             try:
                 _orig_chains_ui_all(o)
             except Exception as exc:
-                print("DoA: original chain settings of %s not read (%s)" % (o.name, exc))
+                print("DOA4: original chain settings of %s not read (%s)" % (o.name, exc))
     if any(_phys_on(sc) for sc in bpy.data.scenes) and             not bpy.app.timers.is_registered(_doa_phys_timer):
         bpy.app.timers.register(_doa_phys_timer, first_interval=0.5)
 

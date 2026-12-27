@@ -207,7 +207,7 @@ def _build_decl_mesh(src, key, plan, evaluated, block_of, block_count, decl,
             carry=[swing, cols, srcs])
     plan['_srcs'] = srcs
     if len(verts) >= 0xFFFF:
-        raise ValueError("%s decl %d would get %d vertices; DoA4 uses 16-bit indices"
+        raise ValueError("%s decl %d would get %d vertices; DOA4 uses 16-bit indices"
                          % (owner_ob.name if owner_ob else key, key[1], len(verts)))
     me = bpy.data.meshes.new("doa_export_decl")
     me.from_pydata(verts, [], faces)

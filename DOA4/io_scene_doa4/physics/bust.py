@@ -89,7 +89,7 @@ def _make_bust_bones(arm_obj, jobs):
         _assign_bone_collections(arm_obj)
     except Exception:
         pass
-    print("DoA import: bust jiggle -> bones %s" % ", ".join(sorted(names.values())))
+    print("DOA4 import: bust jiggle -> bones %s" % ", ".join(sorted(names.values())))
     return sorted(names.values())
 
 
@@ -148,8 +148,8 @@ def _doax2_bust_from_template(arm_obj, col, clean, cat_now):
         if (o.type == 'MESH' and 'DOA_OBJECT_INDEX' in o and not o.name.startswith(("lo-", "sh-"))
                 and o.name.split('-', 1)[-1].startswith("Chest")):
             n += weight_to_bust(o, arm_obj, radius)
-    print("DoA import: bust radius %.3f m (the template's moving area)" % radius)
-    print("DoA import: DOAX2 bust jiggle from %s - bones %s, %d chest vertices weighted"
+    print("DOA4 import: bust radius %.3f m (the template's moving area)" % radius)
+    print("DOA4 import: DOAX2 bust jiggle from %s - bones %s, %d chest vertices weighted"
           % (os.path.basename(tcat), ", ".join(names) if isinstance(names, (list, tuple)) else names, n))
     return names
 

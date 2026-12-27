@@ -31,7 +31,7 @@ def tosigned(unsigned, signflag):
 
 
 def _game_to_blender_axes(x, y, z):
-    """Convert a DoA4 (DirectX/Xbox 360, left-handed Y-up) vector to
+    """Convert a DOA4 (DirectX/Xbox 360, left-handed Y-up) vector to
     Blender's right-handed Z-up convention.
 
     Confirmed against real HieLay bone data (aya02.tpr): accumulating raw

@@ -101,7 +101,7 @@ def import_stage_collision(path, parent_collection=None):
         _coll_display(ob)
         ob.hide_select = True
         (parent_collection or bpy.context.scene.collection).objects.link(ob)
-        print("DoA import: %s has no floor triangles - the game uses an endless flat floor at 0 m (shown as '%s')"
+        print("DOA4 import: %s has no floor triangles - the game uses an endless flat floor at 0 m (shown as '%s')"
               % (os.path.basename(path), ob.name))
     return first
 
@@ -123,7 +123,7 @@ def _coll_mesh_object(name, m, path, parent_collection, part):
     ob.display_type = "WIRE"
     ob.hide_render = True
     (parent_collection or bpy.context.scene.collection).objects.link(ob)
-    print("DoA import: collision %s - triangle mesh, %d vertices, %d triangles, face flags %s" %
+    print("DOA4 import: collision %s - triangle mesh, %d vertices, %d triangles, face flags %s" %
           (name, len(v), len(f), sorted({hex(int(x)) for x in m["tflags"]})[:12]))
     return ob
 
@@ -149,6 +149,6 @@ def _import_collision_section(path, name, col, parent_collection):
         return obs
     obs = _coll_wall_objects(name, col["verts"], col["edges"], path, sc, 'edge18', -1, None)
     g = _stage_grid_object(name + " grid", col["grid"], path, sc)
-    print("DoA import: collision %s - %d vertices, %d edges (%d dropped), %d marked grid cells" %
+    print("DOA4 import: collision %s - %d vertices, %d edges (%d dropped), %d marked grid cells" %
           (name, len(col["verts"]), len(col["edges"]), col["dropped_edges"], int((col["grid"] != 0xF000).sum())))
     return obs + [g]

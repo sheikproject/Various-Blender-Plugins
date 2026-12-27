@@ -189,7 +189,7 @@ def _coll_floor_from(name, V, T, N, typ, ref_obs, ref_file=None):
     downward ones), each with the flag of the nearest existing floor face
     (the file's where the scene has none left: ref_file = path, section)."""
     keep = [i for i in range(len(T)) if (N[i][2] < -0.1 if typ in ('CEILING', 'CEILING2') else N[i][2] > 0.1)]
-    if not keep and typ in ('FLOOR', 'STAIRS'):
+    if not keep and typ in ('FLOOR', 'STAIRS', 'SLIPPERY'):
         # A mesh whose faces all look down: turned over
         keep = [i for i in range(len(T)) if N[i][2] < -0.1]
         T = [t[::-1] for t in T]

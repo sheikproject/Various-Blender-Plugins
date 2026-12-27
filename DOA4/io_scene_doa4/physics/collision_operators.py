@@ -211,7 +211,7 @@ class DOA_OT_coll_show(bpy.types.Operator):
     def execute(self, context):
         arm = _doa_part_armature(context)
         if arm is None:
-            self.report({'ERROR'}, "No DoA armature")
+            self.report({'ERROR'}, "No DOA4 armature")
             return {'CANCELLED'}
         bone = arm.data.bones.active
         lines, used, gen = _coll_shapes_for_bone(arm, bone)
@@ -259,12 +259,12 @@ class DOA_OT_coll_add_shape(bpy.types.Operator):
     def execute(self, context):
         arm = _doa_part_armature(context)
         if arm is None:
-            self.report({'ERROR'}, "No DoA armature")
+            self.report({'ERROR'}, "No DOA4 armature")
             return {'CANCELLED'}
         stype = int(context.scene.doa_settings.phys_coll_shape)
         col, clean, objs, catb = _coll_model_info(arm)
         if col is None:
-            self.report({'ERROR'}, "%s is not an imported DoA model" % arm.name)
+            self.report({'ERROR'}, "%s is not an imported DOA4 model" % arm.name)
             return {'CANCELLED'}
         ob = context.active_object
         pts, bone = [], None

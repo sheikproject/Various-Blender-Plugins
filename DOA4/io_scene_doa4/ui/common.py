@@ -23,4 +23,4 @@ def _say(layout, context, text, icon="NONE"):
 class DOA_PT_base:
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "DoA"
+    bl_category = "DOA4"

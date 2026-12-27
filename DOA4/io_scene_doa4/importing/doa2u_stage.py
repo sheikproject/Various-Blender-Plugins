@@ -382,7 +382,7 @@ def import_doa2u_stage(filepath):
         ob["DOA2U_OBJECT"] = p.index
         col.objects.link(ob)
         made += 1
-    print("DoA DOA2U import: %s - %d objects, %d / %d textures" % (stem, made, len(images), len(texs)))
+    print("DOA4 DOA2U import: %s - %d objects, %d / %d textures" % (stem, made, len(images), len(texs)))
     # The stage's outline (sXX_dat.bin beside it) as a wall mesh
     dat = os.path.join(os.path.dirname(filepath), "s%s_dat.bin" % stem[len("stage_"):]) \
         if stem.lower().startswith("stage_") else ""
@@ -391,7 +391,7 @@ def import_doa2u_stage(filepath):
             for ob in _d2u_outline_mesh(dat, stem):
                 col.objects.link(ob)
         except Exception as exc:
-            print("DoA DOA2U import: outline not read (%s)" % exc)
+            print("DOA4 DOA2U import: outline not read (%s)" % exc)
     return col
 
 
@@ -407,7 +407,7 @@ def _d2u_outline_mesh(dat_path, stem):
     u = lambda o: struct.unpack_from('<L', d, o)[0]
     n_ptr = u(0)
     if n_ptr != 4:
-        print("DoA DOA2U import: %s has the sectioned collision layout - not read yet" % os.path.basename(dat_path))
+        print("DOA4 DOA2U import: %s has the sectioned collision layout - not read yet" % os.path.basename(dat_path))
         return []
     ptrs = [u(4 + 4 * k) for k in range(n_ptr)]
     vo, eo = ptrs[1] + 4, ptrs[2] + 4

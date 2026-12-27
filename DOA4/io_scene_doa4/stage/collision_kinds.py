@@ -6,6 +6,13 @@ import bpy
 import numpy as np
 
 
+# The game's value for a drop into the stage below (v4.1.5), 0.7 m under the floor. In an added stage doa4mods makes it
+# open space (a free fall); in the game's own stages the fighters go over it as over a low railing.
+# Ninja Hideout's (0x2323, 0x2B000100; v4.1.4) are doors and windows: thrown straight through
+COLL_DROP_VALUE = (0x2626, 0x00000100)
+COLL_DROP_HEIGHT = -0.7
+
+
 # The collision types offered in the panel: what each one writes.
 # Floors, stairs and ceilings are the same game data (floor triangles; the
 # fighter code walks them by height): the shape decides, and the triangle
@@ -36,17 +43,22 @@ COLL_TYPES = (
     # floor on both sides (knocked fighters go over and land); 1717 stays in the list
     ('FENCE', "Fence / railing", "Knocked fighters go over it and land behind it. Its top must be lower than 1.2 m, or it acts "
      "as a wall. If there is no floor behind it, a strip of 2 m is made", 'wall', (0x1F1F, 0x00000100)),
-    ('DROP', "Drop edge", "An edge fighters can fall down from", 'wall',
-     (0x1212, 0x7F000100)),
+    # Needs doa4mods 1.17 (it answers for new stages as Ninja Hideout does)
+    ('DROP', "Drop edge", "An open edge: fighters who are knocked over it fall to the stage below. The stage needs another stage below it, or it acts as a wall",
+     'wall', COLL_DROP_VALUE),
     ('BREAKABLE', "Breakable wall", "A wall that is gone once the stage is broken", 'wall',
      None),
     ('LIMIT', "Outer limit", "The invisible end of the stage", 'wall', (0xFEFE, 0x7F010100)),
     ('OPEN', "Open edge", "An edge without a wall. Fighters walk through", 'wall',
      (0x00FF, 0x7F010100)),
+    # Upper byte = floor status. A hit asks for it (82514474 -> 82567E50): on 5, 6 or 9 the fighter plays the
+    # slipping reaction (number + 0xCA). 6 is what the game's water has (0603 BRI CP DS MK2 SAF) and MK / TC / TS
+    # use without water (0600). Last in the list: the numbers of the others are stored in .blend files
+    ('SLIPPERY', "Slippery floor", "Ground where fighters slip when they are hit, like water, snow and ice", 'floor', 0x0600),
 )
 
 
-# --- Collision editor (DoA > Collision) -------------------------------------
+# --- Collision editor (DOA4 > Collision) -------------------------------------
 
 def _coll_objects(context):
     col = None
@@ -534,6 +546,8 @@ def _coll_kind_name(k):
 def _coll_floor_label(v):
     area, low = v >> 8, v & 0xFF
     parts = ["area %d" % area if area < 0x0F else "outside play %02X" % area]
+    if area in (5, 6, 9):
+        parts.append("slippery")
     if low & 0x80:
         parts.append("no-area bit")
     if low & 0x7F:
@@ -567,7 +581,7 @@ def _coll_wall_class(t, f):
     if (sa != sb and sa and sb) or max(sa, sb) > 1:
         return 2                                   # switches with the stage state
     live = ka if sa == sb or sa else kb
-    if live in (0x12, 0x13):
+    if live in (0x12, 0x13) or (live == 0x23 and f >> 31):
         return 1
     if live in COLL_FENCE_KINDS:
         return 4
@@ -741,7 +755,9 @@ COLL_TYPES_ALL = COLL_TYPES + tuple(
     for t, f, st in COLL_WALL_KNOWN) + tuple(
     ('F%04X' % v, "Floor area %04X (%s)" % (v, st), "A floor setting copied from the game, used by %s" % st, 'floor', v)
     for v, st in COLL_FLOOR_KNOWN)
-_COLL_ITEMS = [(t[0], t[1], t[2], i) for i, t in enumerate(COLL_TYPES_ALL)]
+_n = len(COLL_TYPES) - 1                           # the slippery floor is shown first with the floors, with a number of its own
+_COLL_ITEMS = [(t[0], t[1], t[2], 9000 if t[0] == 'SLIPPERY' else i if i < _n else i - 1) for i, t in enumerate(COLL_TYPES_ALL)]
+_COLL_ITEMS.insert(1, _COLL_ITEMS.pop(_n))
 _COLL_TYPE = {t[0]: t for t in COLL_TYPES_ALL}
 
 
@@ -763,6 +779,8 @@ def _coll_stage_value(secs, typ, default):
     cls = _COLL_TYPE_CLASS.get(typ)
     if cls is None:
         return default
+    if typ == 'DROP':
+        return default                             # kinds 12 / 13 share the class but are walls
     use = Counter()
     for d in secs.values():
         for part in (3, 7):

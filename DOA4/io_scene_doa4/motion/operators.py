@@ -15,8 +15,8 @@ from ..physics.model_cat import _doa_body_armature
 
 class IMPORT_OT_doa_mot(bpy.types.Operator, ImportHelper):
     bl_idname = "import_anim.doa_mot"
-    bl_description = "Import a Dead or Alive 4 motion (.mot) onto the selected DoA armature"
-    bl_label = "Import DoA Motion"
+    bl_description = "Import a Dead or Alive 4 motion (.mot) onto the selected DOA4 armature"
+    bl_label = "Import DOA4 Motion"
     filename_ext = ".mot"
     filter_glob: StringProperty(default="*.mot", options={"HIDDEN"})
     slot: IntProperty(name="Motion slot", description="Index in the .mot slot table (the console lists used slots)",
@@ -47,7 +47,7 @@ class IMPORT_OT_doa_mot(bpy.types.Operator, ImportHelper):
 
 
 # ---------------------------------------------------------------------------
-# Sidebar panel: View3D > Sidebar (N) > DoA. Everything lives here;
+# Sidebar panel: View3D > Sidebar (N) > DOA4. Everything lives here;
 # the File > Import/Export and object context menu entries were removed.
 # ---------------------------------------------------------------------------
 _MOT_CACHE = {}

@@ -227,7 +227,7 @@ def doa4_cat_for(catfile, tpr_path, model_root=None):
                                               hashlib.sha1(cat + raw[:0x1000]).hexdigest()[:10]))
     with open(out, "wb") as f_:
         f_.write(new)
-    print("DoA: %s is a Dead or Alive Xtreme 2 .cat - read as DOA4: %s" % (os.path.basename(catfile), "; ".join(notes)))
+    print("DOA4: %s is a Dead or Alive Xtreme 2 .cat - read as DOA4: %s" % (os.path.basename(catfile), "; ".join(notes)))
     if model_root is not None:
         model_root["DOA_CAT_SOURCE"] = os.path.abspath(catfile)
         model_root["DOA_CAT_FLAVOR"] = 'DOAX2'

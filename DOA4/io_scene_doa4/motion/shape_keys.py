@@ -299,7 +299,7 @@ def mot_shape_key_tracks(mot_path, slot, nframes, prefix, body_cat):
     program is missing."""
     bin_path = _char_program_path(mot_path)
     if bin_path is None:
-        print("DoA import: motion - no character program (.bin) next to %s, no finger / face keys"
+        print("DOA4 import: motion - no character program (.bin) next to %s, no finger / face keys"
               % os.path.basename(mot_path))
         return []
     data = open(bin_path, "rb").read()
@@ -362,7 +362,7 @@ def mot_shape_key_tracks(mot_path, slot, nframes, prefix, body_cat):
         for part, (tag, nt) in enumerate(face_mpp):
             tracks.append((tag, head_cat, _sim_face_part(face_starts[part], lips if part == 1 else {},
                                                          nframes, maps["eyes" if part == 0 else "mouth"], nt)))
-    print("DoA import: motion %d script (%s): %d hand, %d face, %d lip-sync event(s)"
+    print("DOA4 import: motion %d script (%s): %d hand, %d face, %d lip-sync event(s)"
           % (slot, os.path.basename(bin_path), len(hands[0]) + len(hands[1]),
              len(face_starts[0]) + len(face_starts[1]), len(lips)))
     return tracks

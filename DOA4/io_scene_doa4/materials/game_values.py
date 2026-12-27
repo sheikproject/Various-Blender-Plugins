@@ -90,7 +90,7 @@ def _scroll_values(mat):
 
 def _material_shine(mat):
     """(r, g, b, power) when the material's "Game shine" is switched on in
-    the DoA Material panel, else None (keep the file's)."""
+    the DOA4 Material panel, else None (keep the file's)."""
     if mat is None or not getattr(mat, "doa_shine_custom", False):
         return None
     if "doa_shine_color" not in mat.keys() and "doa_shine_power" not in mat.keys():

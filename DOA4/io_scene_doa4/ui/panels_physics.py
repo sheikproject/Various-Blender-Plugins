@@ -17,6 +17,7 @@ from ..physics.cloth_format import CLOTH_PART_GROUP, CLOTH_PIN_GROUP
 from ..physics.cloth_operators import (
     DOA_OT_cloth_pin, DOA_OT_cloth_preset, DOA_OT_cloth_wind_add, DOA_OT_make_cloth)
 from ..physics.collision_operators import DOA_OT_coll_add_shape, DOA_OT_coll_show, _COLL_MARK
+from ..physics.taunt_effects import DOA_OT_taunt_effect, effect_of
 from ..physics.model_cat import _arm_cat, _doa_part_armature
 from ..physics.preview import DOA_OT_phys_preview_reset
 from ..physics.props import DOA_OT_prop
@@ -50,6 +51,15 @@ class DOA_PT_physics(DOA_PT_base, bpy.types.Panel):
             self.draw_bones(lay)
         else:
             _say(lay, context, "Select a mesh to make cloth or props, or the armature to make chains.", "INFO")
+        lay.separator()
+        lay.label(text="Taunt Effects")
+        row = lay.row(align=True)
+        row.operator_menu_enum(DOA_OT_taunt_effect.bl_idname, "place", text="Fire", icon="LIGHT_POINT").effect = 'FIRE'
+        row.operator_menu_enum(DOA_OT_taunt_effect.bl_idname, "place", text="Light", icon="LIGHT_SUN").effect = 'LIGHT'
+        if ob is not None and ob.get("DOA_FIRE_BONE"):
+            _say(lay, context, ("The arrow shows where the flame starts and which way it goes. Move, turn or scale it. "
+                                if effect_of(ob) == 'FIRE' else "The light shines here. Move or scale the sphere. ")
+                 + "It follows the %s." % ob["DOA_FIRE_BONE"], "INFO")
 
     @staticmethod
     def draw_prop_row(lay):

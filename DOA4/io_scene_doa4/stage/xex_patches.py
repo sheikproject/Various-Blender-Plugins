@@ -55,10 +55,13 @@ FREE_STAGE_SLOTS = {
     'SNW': (0x19, 0x822A0230, tuple(range(38))),
     'GL1': (0x02, 0x8229CF88, (93, 175, 176) + tuple(range(1, 11)) + tuple(range(85, 92)) + tuple(range(94, 132))
             + tuple(range(133, 160)) + (179, 180) + tuple(range(182, 189)) + tuple(range(160, 175)) + (11, 12)),
+    # a stage number the game has nothing for: doa4mods 1.11 gives it a stage object of its own, which
+    # draws every object of the file in order
+    'NEW': (0x20, 0, (0,)),
 }
 
 
-for _c, (_id, _vt, _objs) in FREE_STAGE_SLOTS.items():
+for _c, (_id, _vt, _objs) in FREE_STAGE_SLOTS.items():    # 'NEW' only needs an entry here (no xex change)
     XEX_STAGE_START_SLOTS['s%s_dat.bin' % _c] = _vt + 0x3C
 
 
@@ -67,9 +70,11 @@ STAGE_MENU_ENUM = [('NONE', "Not in the menu", "The stage does not appear in the
 STAGE_SLOT_ENUM = [('SAME', "Itself", "The stage it was imported from")] + [
     (c, c, "Replace stage %s" % c)
     for c in sorted(STAGE_SLOT_IDS, key=lambda c: STAGE_SLOT_IDS[c])] + [
+    ('NEW', "A new stage", "Adds a stage to the game and replaces nothing. It has its own name and picture. "
+                           "Needs the doa4mods plugin 1.12 or later")] + [
     (c, "%s (unused)" % c,
      "A stage the game never uses. It draws %d objects" % len(FREE_STAGE_SLOTS[c][2]))
-    for c in sorted(FREE_STAGE_SLOTS, key=lambda c: FREE_STAGE_SLOTS[c][0])]
+    for c in sorted(FREE_STAGE_SLOTS, key=lambda c: FREE_STAGE_SLOTS[c][0]) if c != 'NEW']
 COLL_COUNT_SITES = {
     'sBAB_dat.bin': {(0, 0): (('t', 0x82581230, 2), ('v', 0x82581234, 4)), (0, 3): (('e', 0x82581308, 40),)},
     'sBO_dat.bin': {(0, 0): (('t', 0x82587080, 848), ('v', 0x82587084, 973)), (0, 3): (('e', 0x82587158, 119),)},
@@ -462,7 +467,7 @@ class _Xex:
         Path(self.path).write_bytes(bytes(self.raw))
 
     def toml(self, title):
-        lines = ['[[patch]]', '    name = "%s"' % title, '    author = "DoA TPR Blender plugin"',
+        lines = ['[[patch]]', '    name = "%s"' % title, '    author = "DOA4 TPR Blender plugin"',
                  '    is_enabled = true', '']
         for va in sorted(self.changed):
             lines += ['    [[patch.be32]]', '        address = 0x%08X' % va, '        value = 0x%08X' % self.changed[va]]
@@ -537,7 +542,7 @@ def _xex_stage_menu(xex_path, entry, stage_id, report):
 
 def _coll_apply_xex(report, dat_out, search_dirs):
     """After the stage files: the collision counts / start of each stage file
-    into the game's xex (DoA > Export > Game xex, else default.xex found in or
+    into the game's xex (DOA4 > Export > Game xex, else default.xex found in or
     above the output / stage folders), plus a Xenia patch beside the file."""
     for dat_name, info in report.get('_xex', {}).items():
         if info.get('grid'):
@@ -552,7 +557,7 @@ def _coll_apply_xex(report, dat_out, search_dirs):
             if need:
                 raise ValueError(
                     "%s: more collision than the stage's code reads (or a stage without collision) - the "
-                    "plugin raises the game's counts in its xex, but none was found. Set DoA > Export > Game "
+                    "plugin raises the game's counts in its xex, but none was found. Set DOA4 > Export > Game "
                     "xex to your default.xex" % dat_name)
             continue
         try:
@@ -585,7 +590,7 @@ def _stage_sizes_apply_xex(report, files, search_dirs):
     if not xp or not os.path.isfile(xp):
         if grown:
             raise ValueError("%s grew: the stage's code books the shipped size and overwrites the rest at load "
-                             "- the plugin raises it in the game's xex, but none was found. Set DoA > Export > Game "
+                             "- the plugin raises it in the game's xex, but none was found. Set DOA4 > Export > Game "
                              "xex to your default.xex" % ", ".join(sorted(grown)))
         return
     x = _Xex(xp)

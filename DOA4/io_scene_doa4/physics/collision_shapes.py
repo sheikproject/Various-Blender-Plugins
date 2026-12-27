@@ -237,7 +237,7 @@ def _import_cat_collisions(arm_obj, cleanname, catfile, model_collection):
             ob["DOA_COLL_PARAMS"] = [float(x) for x in sh['params']]
             ob["DOA_COLL_USED_BY"] = owners
             n += 1
-    print("DoA import: %d physics collision shapes in %d lists -> collection %s" % (n, len(lists), col.name))
+    print("DOA4 import: %d physics collision shapes in %d lists -> collection %s" % (n, len(lists), col.name))
     return n
 
 

@@ -173,6 +173,6 @@ def import_stage_motion(arm_obj, dat_path, section, root_node=None, start_frame=
     scene.render.fps = 60
     scene.frame_start = start_frame
     scene.frame_end = start_frame + int(action["DOA_STAGE_LEN"]) - 1
-    print("DoA import: stage motion %s section %d (%d frames, %d bones) on skeleton node %d" %
+    print("DOA4 import: stage motion %s section %d (%d frames, %d bones) on skeleton node %d" %
           (os.path.basename(dat_path), section, frames, nbones, root_node))
     return root_node, frames

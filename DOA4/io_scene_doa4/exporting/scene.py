@@ -21,7 +21,7 @@ def _iter_collection_tree(col):
 
 
 def _iter_model_objects(model_col):
-    """Yield objects from the entire DoA model collection tree."""
+    """Yield objects from the entire DOA4 model collection tree."""
     seen = set()
     for col in _iter_collection_tree(model_col):
         for ob in col.objects:
@@ -31,7 +31,7 @@ def _iter_model_objects(model_col):
 
 
 def _find_doa_model_collection(obj):
-    """Find the root DoA model collection even when obj lives in High/Low/Shadow subcollections."""
+    """Find the root DOA4 model collection even when obj lives in High/Low/Shadow subcollections."""
     # Fast path: the importer stores the source TPR directly on every mesh.
     src_hint = str(obj.get('DOA_TPR_FILE', '')) if obj is not None else ''
 
@@ -69,7 +69,7 @@ def _collection_source_and_registry(obj):
     col = _find_doa_model_collection(obj)
     if col is None:
         raise ValueError(
-            "Could not find the DoA model collection. Select a mesh/armature imported from a TPR, "
+            "Could not find the DOA4 model collection. Select a mesh/armature imported from a TPR, "
             "or keep the DOA4_<model> collection intact."
         )
     return str(col['DOA_TPR_FILE']), col
@@ -261,7 +261,7 @@ def _repair_attached_bones(arm_obj, raw, xprbase):
             eb.parent.tail = h
         bpy.ops.object.mode_set(mode='OBJECT')
     except RuntimeError as exc:             # hidden armature: nothing to edit it with
-        print("DoA: attached bones not repaired:", exc)
+        print("DOA4: attached bones not repaired:", exc)
         fix = {}
     finally:
         vl.objects.active = prev
@@ -520,8 +520,8 @@ def _model_collection_for(context):
     if len(in_scene) == 1:
         return in_scene[0]
     if not in_scene:
-        raise ValueError("No imported DoA model in this scene.")
-    raise ValueError("Several DoA models in the scene; select an object of the one to export.")
+        raise ValueError("No imported DOA4 model in this scene.")
+    raise ValueError("Several DOA4 models in the scene; select an object of the one to export.")
 
 
 def _game_bones(arm_obj):

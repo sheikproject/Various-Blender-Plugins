@@ -18,7 +18,7 @@ def doa_export_props(ob):
     required = ("DOA_TPR_FILE", "DOA_OBJECT_INDEX", "DOA_DECL_INDEX", "DOA_VBUF_INDEX", "DOA_IBUF_INDEX")
     missing = [k for k in required if k not in ob]
     if missing:
-        raise ValueError("Object is not a DoA-imported mesh; missing: " + ", ".join(missing))
+        raise ValueError("Object is not a DOA4-imported mesh; missing: " + ", ".join(missing))
     return {k: ob[k] for k in required}
 
 
@@ -326,7 +326,7 @@ def _stripify_triangles(triangles, start_order=None):
 def _stripify_triangles_swaps(triangles):
     """Stripifier that uses the same tricks as the game's own strips.
 
-    Real DoA4 index buffers are ~1.3 indices per triangle on dense meshes:
+    Real DOA4 index buffers are ~1.3 indices per triangle on dense meshes:
     long strips that turn with "swaps" (a b c b d - one repeated index makes
     a degenerate window, so the strip leaves the last triangle through its
     other free edge) and few restarts. _stripify_triangles() can only leave
@@ -534,7 +534,7 @@ def _build_new_ibuf(me, material_count, original_ranges=None):
         tris = bymat.get(m, [])
         for a, b, c in tris:
             if max(a, b, c) >= 0xFFFF:
-                raise ValueError("Mesh '%s' has more than 65534 vertices; DoA4 uses 16-bit indices" % me.name)
+                raise ValueError("Mesh '%s' has more than 65534 vertices; DOA4 uses 16-bit indices" % me.name)
         orig = original_ranges[m] if original_ranges and m < len(original_ranges) else None
         if orig is not None and _triangle_multiset(_decode_strip_triangles(orig)) == _triangle_multiset(tris):
             all_indices.extend(orig)
@@ -639,7 +639,7 @@ def _rewrite_mesh_slot(raw, xprbase, mdlbase, tmcloffs, ob,
     actual_vbuf_resource = vtx_resource_indices[vbuf_list_index]
     actual_ibuf_resource = idx_resource_indices[ibuf_list_index]
     print(
-        "DoA slot mapping: VBUF list %d -> resource %d; "
+        "DOA4 slot mapping: VBUF list %d -> resource %d; "
         "IBUF list %d -> resource %d" %
         (vbuf_list_index, actual_vbuf_resource,
          ibuf_list_index, actual_ibuf_resource)

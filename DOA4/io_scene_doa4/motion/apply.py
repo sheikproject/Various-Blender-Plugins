@@ -74,7 +74,7 @@ def import_mot(filename, arm_obj, slot, start_frame=1):
     places = _mot_placements(arm_obj, prefix) if skel is not None else {}
     use_game = skel is not None and all(i in places for i in (0, 1, 2))
     if not use_game:
-        print("DoA import: motion - no game skeleton / pieces for '%s', approximate solver" % prefix)
+        print("DOA4 import: motion - no game skeleton / pieces for '%s', approximate solver" % prefix)
     C4 = np.array(_G_C)
     C4i = np.linalg.inv(C4)
     bind = {k: (C4 @ m @ C4i)[:3, :3] for k, m in places.items()}
@@ -149,13 +149,13 @@ def import_mot(filename, arm_obj, slot, start_frame=1):
         n_sk = _bake_shape_key_tracks(mot_shape_key_tracks(filename, slot, nframes, prefix, _model_cat(col_) or None),
                                       arm_obj, start_frame, action.name)
         if n_sk:
-            print("DoA import: motion %d -> %d finger / face shape-key curve(s)" % (slot, n_sk))
+            print("DOA4 import: motion %d -> %d finger / face shape-key curve(s)" % (slot, n_sk))
     except Exception as exc:
-        print("DoA import: motion %d finger / face keys skipped (%s)" % (slot, exc))
+        print("DOA4 import: motion %d finger / face keys skipped (%s)" % (slot, exc))
     scene = bpy.context.scene
     scene.render.fps = 60
     scene.frame_start, scene.frame_end = start_frame, start_frame + nframes - 1
-    print("DoA import: motion %s slot %d -> %d frames on '%s' (ground %.3f m)" %
+    print("DOA4 import: motion %s slot %d -> %d frames on '%s' (ground %.3f m)" %
           (os.path.basename(filename), slot, nframes, arm_obj.name, ground))
     return action
 
@@ -167,7 +167,7 @@ def _mot_follow(owner_arm, pb, target_arm, target_bone):
     if any(c.type == "CHILD_OF" and c.subtarget == target_bone for c in pb.constraints):
         return
     c = pb.constraints.new("CHILD_OF")
-    c.name = "DoA motion follow"
+    c.name = "DOA4 motion follow"
     c.target, c.subtarget = target_arm, target_bone
     c.inverse_matrix = (target_arm.matrix_world @ target_arm.data.bones[target_bone].matrix_local).inverted()
 

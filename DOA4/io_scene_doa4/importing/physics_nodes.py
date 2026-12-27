@@ -85,7 +85,7 @@ def _phys_node_import(arm_obj, cleanname, label, recs, mesh_by_slot, hieidx_to_b
                 pos += [_phys_world(o, cache)[i] for o, i in hit[0]]
             nodes.append((pairs, np.mean(pos, axis=0) if pos else None))
         if not total or bad > 0.02 * total or fighter is None or fighter not in arm_obj.data.bones:
-            print("DoA import: %s %d (CAT @0x%X, object %d) - %s" % (
+            print("DOA4 import: %s %d (CAT @0x%X, object %d) - %s" % (
                 label, si, rc["record"], rc["object"],
                 "no vertices" if not total else "%d of %d vertex groups not in the object" % (bad, total)
                 if bad > 0.02 * total else "bone not found"))
@@ -158,7 +158,7 @@ def _phys_node_import(arm_obj, cleanname, label, recs, mesh_by_slot, hieidx_to_b
         _phys_weight_rigid(arm_obj, assign)
         nv = sum(len(set(v)) for d in assign.values() for v in d.values())
         made += len(nodes)
-        print("DoA import: %s %d (CAT @0x%X) on %s -> %s: %d node bones, %d vertices bound exactly" % (
+        print("DOA4 import: %s %d (CAT @0x%X) on %s -> %s: %d node bones, %d vertices bound exactly" % (
             label, si, rc["record"], fighter, ", ".join("'%s'" % o.name for o in assign), len(nodes), nv))
     return made
 

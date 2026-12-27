@@ -111,7 +111,7 @@ def import_now(importoptions):
         try:
             catfile = doa4_cat_for(catfile, filename, model_collection)     # DOAX2 .cat
         except Exception as exc:
-            print("DoA: could not read %s as a DOAX2 .cat (%s)" % (catfile, exc))
+            print("DOA4: could not read %s as a DOAX2 .cat (%s)" % (catfile, exc))
         skeletondecl, hascat = parse_cat(catfile) if catfile else ([{}, {}, {}], False)
         cat_sets = (cat_slot_table(catfile) or {}).get("sets", {}) if catfile else {}
         with open(filename, "rb") as _fb:
@@ -428,7 +428,7 @@ def import_now(importoptions):
                 if _dm and all(_c == 0 or (_c == 3 and _s + 2 < len(indices)
                                            and indices[_s] == indices[_s + 1] == indices[_s + 2])
                                for _mi, _mc, _ut, _s, _c, _tx in _dm):
-                    print("DoA import: %s decl %d draws nothing (hidden by an export) - skipped" % (objname, enumdecl))
+                    print("DOA4 import: %s decl %d draws nothing (hidden by an export) - skipped" % (objname, enumdecl))
                     continue
 
                 verts = []
@@ -454,7 +454,7 @@ def import_now(importoptions):
                     # so far, so this is unverified against real data;
                     # imported as Blender shape keys named MorphTarget<N>.
                     print(
-                        "DoA import: %s decl has %d extra POSITION stream(s) "
+                        "DOA4 import: %s decl has %d extra POSITION stream(s) "
                         "(usage_layer=%s) - importing as shape keys "
                         "MorphTarget<N>, unverified against real morph data" %
                         (objname, len(morph_layers), morph_layers)
@@ -462,7 +462,7 @@ def import_now(importoptions):
                 for _voff, _vtype, _vusage, _vlayer, _pad in vdatalayers:
                     if _vusage not in HANDLED_USAGES and not (_vusage == 0x0 and _vlayer in morph_targets):
                         print(
-                            "DoA import: %s decl has an unrecognized vertex "
+                            "DOA4 import: %s decl has an unrecognized vertex "
                             "usage code 0x%X (usage_layer=%d) - this stream "
                             "will be silently skipped" % (objname, _vusage, _vlayer)
                         )
@@ -630,7 +630,7 @@ def import_now(importoptions):
                         _positions = morph_targets[_layer]
                         if len(_positions) != len(me.vertices):
                             print(
-                                "DoA import: %s MorphTarget%d has %d positions for "
+                                "DOA4 import: %s MorphTarget%d has %d positions for "
                                 "%d vertices - skipping, data doesn't line up" %
                                 (objname, _layer, len(_positions), len(me.vertices))
                             )
@@ -715,7 +715,7 @@ def import_now(importoptions):
                         # actual smooth blending (e.g. elbows/shoulders) that
                         # the source data intended.
                         print(
-                            "DoA import: %s has blend weights but no blend "
+                            "DOA4 import: %s has blend weights but no blend "
                             "indices - falling back to rigid single-bone "
                             "weighting for this part (smooth blending at "
                             "this joint will look flatter than in-game)" %
@@ -935,7 +935,7 @@ def import_now(importoptions):
                             continue
                         vmap.setdefault(node, []).append((_ob, off // vs))
                 if not vmap or bad > 0.02 * max(1, pc["write_count"]):
-                    print("DoA import: cloth '%s' - %d of %d written vertices not in object %d; left to the "
+                    print("DOA4 import: cloth '%s' - %d of %d written vertices not in object %d; left to the "
                           "geometric match" % (pc["name"], bad, pc["write_count"], pc["obj"]))
                     continue
                 _plan.append((pc, vmap))
@@ -1053,7 +1053,7 @@ def import_now(importoptions):
                         if not any(m.type == "ARMATURE" for m in _ob.modifiers):
                             attach_armature(_ob, arm_obj)
                     exact_cloth.add(pc["name"])
-                    print("DoA import: cloth '%s' -> object %d: %d node bones, %d vertices bound exactly "
+                    print("DOA4 import: cloth '%s' -> object %d: %d node bones, %d vertices bound exactly "
                           "(GRID_WRITE), %d nodes pinned" % (pc["name"], pc["obj"], len(vmap),
                                                              sum(len(v) for v in vmap.values()), len(pc["fixed"])))
                 _assign_bone_collections(arm_obj)
@@ -1137,7 +1137,7 @@ def import_now(importoptions):
                         grid_best_match[grid["name"]] = (_top[2], _top[3])
                         object_to_grids.setdefault(_top[2], []).append(grid["name"])
                         print(
-                            "DoA import: physics grid '%s' matched to mesh "
+                            "DOA4 import: physics grid '%s' matched to mesh "
                             "object '%s' by node coverage (%.0f%% of %d nodes "
                             "within 5mm of its vertices, median %.4fm) - "
                             "binding as vertex weights" %
@@ -1193,7 +1193,7 @@ def import_now(importoptions):
                 if accepted:
                     object_to_grids.setdefault(best_ob, []).append(grid["name"])
                     print(
-                        "DoA import: physics grid '%s' matched to mesh "
+                        "DOA4 import: physics grid '%s' matched to mesh "
                         "object '%s' (avg nearest-node distance %.4fm, "
                         "%.0f%% of sampled vertices within %.2fm) - "
                         "binding as vertex weights" %
@@ -1202,7 +1202,7 @@ def import_now(importoptions):
                     )
                 else:
                     print(
-                        "DoA import: physics grid '%s' - no mesh object "
+                        "DOA4 import: physics grid '%s' - no mesh object "
                         "matched within %.2fm or %.0f%% close-coverage "
                         "(closest %s) - not bound as vertex weights" %
                         (grid["name"], MATCH_MAX_AVG_DIST, 100 * MATCH_MIN_CLOSE_FRAC,
@@ -1325,7 +1325,7 @@ def import_now(importoptions):
                                    if _owner[i] == cid or _owner[i] < 0]
                             _comp_cands[cid] = got
                         return got
-                    print("DoA import: '%s': %d/%d vertices are in a piece "
+                    print("DOA4 import: '%s': %d/%d vertices are in a piece "
                           "that sits on physics nodes%s" %
                           (ob.name, int(_eligible.sum()), _nv,
                            "" if _seed_comps else " (no exact node match - "
@@ -1368,7 +1368,7 @@ def import_now(importoptions):
                     ob["DOA_PHYSICS_GRIDS"] = json.dumps(grid_names)
                     ob["DOA_PHYSICS_BOUND_VERTEX_COUNT"] = n_bound
                     print(
-                        "DoA import: bound %d/%d vertices of '%s' to %d "
+                        "DOA4 import: bound %d/%d vertices of '%s' to %d "
                         "physics-node bones across grid(s) %s (remaining "
                         "vertices, if any, keep their original rigid "
                         "weighting)" %
@@ -1474,7 +1474,7 @@ def import_now(importoptions):
                 if arm_obj is not None:
                     ob.parent = arm_obj
                 print(
-                    "DoA import: physics grid '%s' -> reference mesh "
+                    "DOA4 import: physics grid '%s' -> reference mesh "
                     "'%s' (%s), hidden from view and render" %
                     (grid["name"], mesh_name, anchor_note)
                 )
@@ -1610,7 +1610,7 @@ def import_now(importoptions):
                     if bad:
                         break
                 if bad or not per_decl:
-                    print("DoA import: MPP@0x%X structural decode failed index "
+                    print("DOA4 import: MPP@0x%X structural decode failed index "
                           "validation - falling back to geometric matching" % tag)
                     continue
                 conv = [np.stack([t[:, 0], -t[:, 2], t[:, 1]], axis=1) for t in dec["targets"]]
@@ -1626,7 +1626,7 @@ def import_now(importoptions):
                     n_chk += len(err)
                     n_ok += int((err < 1e-3).sum())
                 if n_chk == 0 or n_ok / n_chk < 0.98:
-                    print("DoA import: MPP@0x%X block1 is not the rest pose "
+                    print("DOA4 import: MPP@0x%X block1 is not the rest pose "
                           "(%d/%d vertices match) - falling back to geometric "
                           "matching" % (tag, n_ok, n_chk))
                     continue
@@ -1653,7 +1653,7 @@ def import_now(importoptions):
                             "delta": [[round(float(c), 6) for c in row] for row in _d],
                         })
                     structural_handled.add(tag)
-                    print("DoA import: MPP@0x%X is a chest/bust morph (jiggle-"
+                    print("DOA4 import: MPP@0x%X is a chest/bust morph (jiggle-"
                           "physics driven) - stored as DOA_BUST_MORPH data, "
                           "no shape key" % tag)
                     continue
@@ -1681,7 +1681,7 @@ def import_now(importoptions):
                     })
                 n_shapekeys_made += n_made
                 structural_handled.add(tag)
-                print("DoA import: MPP@0x%X -> obj %d, %d groups, %d shape "
+                print("DOA4 import: MPP@0x%X -> obj %d, %d groups, %d shape "
                       "key(s) created across %d decl(s); rest-pose match "
                       "%d/%d" % (tag, dec["obj"], len(dec["groups"]), n_made,
                                  len(per_decl), n_ok, n_chk))
@@ -1696,13 +1696,13 @@ def import_now(importoptions):
                 try:
                     _make_bust_bones(arm_obj, _bust_jobs)
                 except Exception as exc:
-                    print("DoA import: bust bones not made (%s)" % exc)
+                    print("DOA4 import: bust bones not made (%s)" % exc)
             elif arm_obj is not None and model_collection.get("DOA_BUST_TEMPLATE"):
                 # A DOAX2 model - DOA4 bust jiggle from the template
                 try:
                     _doax2_bust_from_template(arm_obj, model_collection, cleanname, catfile)
                 except Exception as exc:
-                    print("DoA import: bust jiggle from the template not set up (%s)" % exc)
+                    print("DOA4 import: bust jiggle from the template not set up (%s)" % exc)
             for entry in mpv_mpp:
                 if entry["tag_offset"] in structural_handled:
                     continue
@@ -1711,7 +1711,7 @@ def import_now(importoptions):
                 if not IMPORT_BUST_MORPH_AS_SHAPE_KEY and int(entry["header"]["E"]) in (2, 3) and any(
                         int(_o.get("DOA_OBJECT_INDEX", -1)) == int(entry["header"]["C"])
                         and _o.name.split("_")[0].rstrip("*").endswith("-Chest") for _o in objs):
-                    print("DoA import: MPP@0x%X is a chest/bust morph - no shape key" % entry["tag_offset"])
+                    print("DOA4 import: MPP@0x%X is a chest/bust morph - no shape key" % entry["tag_offset"])
                     continue
                 for bi, block in enumerate(entry["blocks"]):
                     if block["kind"] != "float" or not block["triples"]:
@@ -1779,13 +1779,13 @@ def import_now(importoptions):
                         "%s%.0f%%" % (ob.name, cov * 100) for ob, cov in all_scored[:5] if cov > 0.01
                     )
                     print(
-                        "DoA import: MPP@0x%X block%d - candidates: %s" %
+                        "DOA4 import: MPP@0x%X block%d - candidates: %s" %
                         (entry["tag_offset"], bi, top_str or "(none above 1%)")
                     )
 
                     if not contributors:
                         print(
-                            "DoA import: MPP@0x%X block%d - no object found "
+                            "DOA4 import: MPP@0x%X block%d - no object found "
                             "with >=%.0f%% of its points matching within "
                             "%.2fm - not creating a shape key for it" %
                             (entry["tag_offset"], bi, 100 * MIN_COVERAGE_FRAC,
@@ -1852,7 +1852,7 @@ def import_now(importoptions):
                         dup_frac = dup / len(pairs) if pairs else 1.0
                         if dup_frac > 0.5:
                             print(
-                                "DoA import: MPP@0x%X block%d -> SKIPPED "
+                                "DOA4 import: MPP@0x%X block%d -> SKIPPED "
                                 "shape key for '%s': %d of %d claims "
                                 "(%.0f%%) landed on a vertex another claim "
                                 "already used - too degenerate to ship" %
@@ -1942,7 +1942,7 @@ def import_now(importoptions):
                         })
                         n_shapekeys_made += 1
                         print(
-                            "DoA import: MPP@0x%X block%d -> shape key "
+                            "DOA4 import: MPP@0x%X block%d -> shape key "
                             "'%s' on '%s': %d/%d target points claimed "
                             "(%.0f%% coverage%s)" %
                             (entry["tag_offset"], bi, key_name, ob.name,
@@ -1950,7 +1950,7 @@ def import_now(importoptions):
                              ", %d shared a vertex with another" % dup if dup else "")
                         )
             if n_shapekeys_made:
-                print("DoA import: %d MPV/MPP shape key(s) created total" % n_shapekeys_made)
+                print("DOA4 import: %d MPV/MPP shape key(s) created total" % n_shapekeys_made)
 
         # -------------------------------------------------------------
         # Swing/pendulum chains (CAT physics table, kind 1).
@@ -1993,7 +1993,7 @@ def import_now(importoptions):
                                     np.array(V, dtype=np.float64).reshape(-1, 3)))
                         per_joint_vis.append(vis)
                     if not ok:
-                        print("DoA import: %s skipped - target vertices not found in the imported object" % tag)
+                        print("DOA4 import: %s skipped - target vertices not found in the imported object" % tag)
                         continue
                     fits, worst = [], 0.0
                     for O, V in pts:
@@ -2008,7 +2008,7 @@ def import_now(importoptions):
                         # lei02's OBJ17/OBJ20 are thin stand-ins the game overwrites
                         # (0.15 m): each joint at its vertices' centre, unrotated
                         # (the exporter takes the frames from the original file)
-                        print("DoA import: %s - joint frames do not fit (max residual %.6f m); joints placed "
+                        print("DOA4 import: %s - joint frames do not fit (max residual %.6f m); joints placed "
                               "at their vertices' centres" % (tag, worst))
                         fits = [None] * len(pts)
                         pts = [(np.zeros((0, 3)) if not len(V) else np.zeros_like(V), V) for O, V in pts]
@@ -2024,7 +2024,7 @@ def import_now(importoptions):
                         joints.append(((V - O @ R.T).mean(axis=0) if len(V) else None, R))
                     known = [j for j, (t, _R) in enumerate(joints) if t is not None]
                     if not known:
-                        print("DoA import: %s skipped - no vertices" % tag)
+                        print("DOA4 import: %s skipped - no vertices" % tag)
                         continue
                     for j, (t, R) in enumerate(joints):      # joints without vertices: along the chain
                         if t is None:
@@ -2100,7 +2100,7 @@ def import_now(importoptions):
                             ob["DOA_SWING_CHAINS"] = json.dumps(
                                 sorted(set(json.loads(ob.get("DOA_SWING_CHAINS", "[]"))) | {ci}))
                         moved += sum(len(set(v)) for v in assign[ob].values())
-                    print("DoA import: %s chain %d (CAT @0x%X, %s parent bone, %d joints) -> %s: %d "
+                    print("DOA4 import: %s chain %d (CAT @0x%X, %s parent bone, %d joints) -> %s: %d "
                           "vertices weighted to its joints (max fit residual %.1e m)" %
                           ("swing" if kind == 1 else "type 15", ci, ch["record"], BONES_NAMES[ch["bone_type"]]
                            if ch["bone_type"] < len(BONES_NAMES) else "?",
@@ -2139,7 +2139,7 @@ def import_now(importoptions):
                         base = next((hieidx_to_bonename.get(_hi) for _hi, _h in enumerate(HieLays)
                                      if first is not None and _h[0] == first), None)
                     if base is None or base not in _eb:
-                        print("DoA import: object chain %d (CAT @0x%X) - no bone to hang it on" % (ci, ch["record"]))
+                        print("DOA4 import: object chain %d (CAT @0x%X) - no bone to hang it on" % (ci, ch["record"]))
                         continue
                     L = max(float(ch["length"]), 0.005)
                     if ch["mode"] == 0:
@@ -2196,7 +2196,7 @@ def import_now(importoptions):
                                 if not any(m.type == "ARMATURE" for m in _ob.modifiers):
                                     attach_armature(_ob, arm_obj)
                                 n_obj += 1
-                    print("DoA import: object chain (CAT @0x%X, mode %d, %s) -> %d segments, %d mesh pieces "
+                    print("DOA4 import: object chain (CAT @0x%X, mode %d, %s) -> %d segments, %d mesh pieces "
                           "ride them" % (ch["record"], ch["mode"], BONES_NAMES[ch["bone"]]
                                          if ch["bone"] < len(BONES_NAMES) else "virtual bone", ch["count"], n_obj))
                 if _made:
@@ -2221,7 +2221,7 @@ def import_now(importoptions):
             try:
                 _import_cat_collisions(arm_obj, cleanname, catfile, model_collection)
             except Exception as _exc:
-                print("DoA import: collision shapes skipped (%s)" % _exc)
+                print("DOA4 import: collision shapes skipped (%s)" % _exc)
 
             # Type 3 - objects the game draws on a bone with a fixed
             # offset and turn (aya00's hip mask faces outward this way). The
@@ -2256,7 +2256,7 @@ def import_now(importoptions):
                     if not any(m.type == "ARMATURE" for m in o.modifiers):
                         attach_armature(o, arm_obj)
                     o["DOA_BONE_OBJECT_RECORD"] = int(bo["record"])
-                print("DoA import: type 3 (CAT @0x%X) -> object %d on %s, offset %s, turned %s degrees" % (
+                print("DOA4 import: type 3 (CAT @0x%X) -> object %d on %s, offset %s, turned %s degrees" % (
                     bo["record"], bo["object"], bn, tuple(round(x, 4) for x in bo["offset"]),
                     tuple(round(math.degrees(a) if a <= math.pi else math.degrees(a) - 360.0, 1)
                           for a in bo["angles"])))
@@ -2305,11 +2305,11 @@ def import_now(importoptions):
             try:        # Readable morph shape key names
                 _mpp_name_collection(model_collection)
             except Exception as exc:
-                print("DoA import: morph keys not named (%s)" % exc)
+                print("DOA4 import: morph keys not named (%s)" % exc)
             try:        # The file's chains with their settings as sliders
                 _orig_chains_ui_all(arm_obj)
             except Exception as exc:
-                print("DoA import: chain settings not read (%s)" % exc)
+                print("DOA4 import: chain settings not read (%s)" % exc)
 
         if create_skeleton and arm_obj:
             bpy.context.view_layer.objects.active = arm_obj
@@ -2333,7 +2333,7 @@ def import_now(importoptions):
                     arm_obj["DOA_STAGE_DAT"] = os.path.abspath(_cp)
                     _n_tr = len(stage_dat_tracks(open(_cp, "rb").read()))
                     if _n_tr:
-                        print("DoA import: %s has %d stage motion tracks (DoA > Motion)" %
+                        print("DOA4 import: %s has %d stage motion tracks (DOA4 > Motion)" %
                               (os.path.basename(_cp), _n_tr))
                 try:
                     import_stage_collision(_cp, model_collection)

@@ -191,7 +191,7 @@ def export_stage_collision(dat_src, objects, dat_out, report, cleared=(), dat_na
         if own_start and (col is not None or o is None) and (parts.get(0) or parts.get(3)):
             if si != struct.unpack_from('>L', raw, 0)[0] // 4:
                 raise ValueError("%s: the collision made for this stage must be section %d (re-make it with "
-                                 "DoA > Collision)" % (dat_name, struct.unpack_from('>L', raw, 0)[0] // 4))
+                                 "DOA4 > Collision)" % (dat_name, struct.unpack_from('>L', raw, 0)[0] // 4))
             # the plugin's own section on a stage without collision: built
             # whole, its counts and grid go into the start in the xex
             data, start = _coll_build_section(parts)

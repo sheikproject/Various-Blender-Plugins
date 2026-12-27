@@ -118,7 +118,15 @@ class DOA_PT_export(DOA_PT_base, bpy.types.Panel):
             op.stage_cull = s.stage_cull
             lay.prop(s, "stage_slot")
             op.stage_slot = s.stage_slot
-            if s.stage_slot in FREE_STAGE_SLOTS:
+            if s.stage_slot == 'NEW':
+                for k in ("stage_name", "stage_picture", "stage_below", "stage_hidden"):
+                    lay.prop(s, k)
+                    setattr(op, k, getattr(s, k))
+                if s.stage_patches != 'DOA4MODS':
+                    _say(lay, context, "A new stage only works with the doa4mods plugin: set Loaded by to it.", "ERROR")
+                elif not s.stage_name.strip():
+                    _say(lay, context, "Type a name for the stage first.", "ERROR")
+            elif s.stage_slot in FREE_STAGE_SLOTS:
                 _say(lay, context, "Unused stage: the game draws its objects %s." % _slot_objs_text(s.stage_slot), "INFO")
                 lay.prop(s, "stage_menu", text="Name and picture of" if s.stage_patches == 'DOA4MODS' else "Menu entry")
                 op.stage_menu = s.stage_menu

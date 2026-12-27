@@ -17,7 +17,7 @@ FORMAT_INFO = {
 }
 
 
-# Texture roles by DoA map type (measured on aya00/aya05/stage_AQU):
+# Texture roles by DOA4 map type (measured on aya00/aya05/stage_AQU):
 #   0 = diffuse; 1 on UV slot 0 = diffuse, on other slots = specular mask;
 #   6 = normal (plain RGB tangent-space); 5 = environment/reflection map
 #   (aya05_040: a blurred surroundings image); 2, 3 = not identified.
@@ -145,7 +145,7 @@ def _normal_alpha_image(nimg, texid):
 
 
 def texture_material_nodes(mat, image_records, info=None):
-    """Build a DoA material (the game's layer model).
+    """Build a DOA4 material (the game's layer model).
 
     image_records: (layer, kind, texid, image[, address]) in layer order.
     info: {"kinds": all layer kinds of the mesh, "uv_sets": decl texcoord
@@ -306,7 +306,7 @@ def texture_material_nodes(mat, image_records, info=None):
         em.location = (650, 380)
         nt.links.new(bake.outputs[2], em.inputs["Color"])
         sel = nt.nodes.new("ShaderNodeMixShader")
-        sel.name = sel.label = "DoA baked lighting"
+        sel.name, sel.label = "DoA baked lighting", "DOA4 baked lighting"
         sel.location = (850, 150)
         sel.inputs[0].default_value = 1.0
         nt.links.new(surface, sel.inputs[1])
@@ -342,7 +342,7 @@ def texture_material_nodes(mat, image_records, info=None):
         tr = nt.nodes.new("ShaderNodeBsdfTransparent")
         tr.location = (850, 300)
         add = nt.nodes.new("ShaderNodeAddShader")
-        add.name = add.label = "DoA additive"
+        add.name, add.label = "DoA additive", "DOA4 additive"
         add.location = (1050, 150)
         nt.links.new(tr.outputs[0], add.inputs[0])
         nt.links.new(add_c.outputs[0], add.inputs[1])
@@ -351,7 +351,7 @@ def texture_material_nodes(mat, image_records, info=None):
         if atest:
             th = nt.nodes.new("ShaderNodeMath")
             th.operation = "GREATER_THAN"
-            th.name = th.label = "DoA alpha test"
+            th.name, th.label = "DoA alpha test", "DOA4 alpha test"
             th.inputs[1].default_value = max(0.0, int(info.get("aref", 0xC0)) / 255.0 - 1e-4)
             th.location = (850, 600)
             nt.links.new(alpha, th.inputs[0])
@@ -359,7 +359,7 @@ def texture_material_nodes(mat, image_records, info=None):
         tr = nt.nodes.new("ShaderNodeBsdfTransparent")
         tr.location = (850, 300)
         cut = nt.nodes.new("ShaderNodeMixShader")
-        cut.name = cut.label = "DoA alpha"
+        cut.name, cut.label = "DoA alpha", "DOA4 alpha"
         cut.location = (1050, 150)
         nt.links.new(alpha, cut.inputs[0])
         nt.links.new(tr.outputs[0], cut.inputs[1])

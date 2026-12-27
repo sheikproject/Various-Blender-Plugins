@@ -100,7 +100,7 @@ def _attach_extra_part(arm_obj, cleanname, hie_lays, hieidx_to_bonename):
     costume = next((o for o in bpy.data.objects if o.type == "ARMATURE" and o is not arm_obj
                     and re.fullmatch(re.escape(cleanname[:3]) + r"\d\d", o.name.split(".")[0])), None)
     if costume is None:
-        print("DoA import: %s is an extra part; import its costume (%s00 ...) first to place it on the body"
+        print("DOA4 import: %s is an extra part; import its costume (%s00 ...) first to place it on the body"
               % (cleanname, cleanname[:3]))
         return
     moves = {}
@@ -145,7 +145,7 @@ def _attach_extra_part(arm_obj, cleanname, hie_lays, hieidx_to_bonename):
             ob.matrix_world = mw
             ob["DOA_ATTACH_OFFSET"] = list(hit[0])
     arm_obj["DOA_ATTACHED_TO"] = costume.name
-    print("DoA import: %s placed on %s (%d roots moved, e.g. %.3f m)" %
+    print("DOA4 import: %s placed on %s (%d roots moved, e.g. %.3f m)" %
           (cleanname, costume.name, len(moves), next(iter(moves.values())).length))
 
 

@@ -354,6 +354,27 @@ def _uv2_decl_template(raw, xprbase, blends):
     return best[1] if best else None
 
 
+def _is_color_decl(raw, xprbase, mdl, k, d):
+    """a stage declaration with light painted on its corners: position, colour, UV0 (24 bytes, shader 4)"""
+    di = _decl_info(raw, xprbase, mdl, k, d)
+    if sorted((u, l) for _o, _dt, u, l, _p in di['layers']) != [(0, 0), (5, 0), (10, 0)]:
+        return False
+    mbs = _decl_material_blocks(raw, di['objbase'], d)
+    return bool(mbs) and all(struct.unpack_from('>L', raw, mb + 0x30)[0] == 4 for mb in mbs)
+
+
+def _color_decl_template(raw, xprbase):
+    """(object, decl, 'col') a new declaration with painted light is copied from, or None"""
+    mdl = _find_model_bases(raw, xprbase)[0]
+    for k in range(struct.unpack_from('>L', raw, mdl + 0x14)[0]):
+        try:
+            if _is_color_decl(raw, xprbase, mdl, k, 0):
+                return (k, 0, 'col')
+        except Exception:
+            continue
+    return None
+
+
 def _decl_layer_sizes(di):
     """{layer position: byte size} of a declaration (from the offsets)."""
     offs = sorted({o for o, _t, _u, _i, _p in di['layers']})
