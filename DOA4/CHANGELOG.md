@@ -1,5 +1,10 @@
 # Changes
 
+## 4.2.3
+- Rebuilding the low poly model works for hair now: the eyes and the neck are kept, soft hair stays soft, the hair moves with the physics, and the links of a braid no longer float below the head.
+- **Blended** no longer hides the hair behind the clear parts of a texture, and **Cut-out** no longer eats the ends of the hair on characters.
+- The export option is called **Low poly / shadow models** now. The low poly model is only used in reflections.
+
 ## 4.2.2
 - The tab in the sidebar is now called **DOA4** instead of DoA. The messages use the same name.
 - The changelog is now included in the zip.
