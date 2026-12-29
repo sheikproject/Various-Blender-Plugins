@@ -533,6 +533,67 @@ def _rewrite_node_physics(cat, orig_raw, raw, xprbase, swing_out, report):
     return bytes(cat), done
 
 
+def _rewrite_low_copies(cat, raw, xprbase, swing_out, pieces, report):
+    """The low poly model has no sheets or rings of its own: a type -6 record
+    copies their moved points over from the high poly piece (source word, then
+    the words of its low copies). A rebuilt low poly has new points, and the
+    old list left its hair and skirts standing still in the reflections: the
+    list is made again, each low point from the nearest high point of the
+    same node."""
+    mdl, vt = _find_model_bases(bytearray(raw), xprbase), _read_resource_data_offsets(bytearray(raw), xprbase)[0]
+    moved = {'high': {}, 'low': {}}
+    for key, lst in swing_out.items():
+        tier = pieces.get(key, {}).get('tier')
+        if tier not in moved or not lst:
+            continue
+        di = _decl_info(raw, xprbase, mdl[0], key[0], key[1])
+        vb, size = mdl[1] + vt[int(di['vbuf_index'])], int(di['vsize'])
+        for vi, sid in lst:
+            if _phys_id_split(sid) is not None:
+                moved[tier].setdefault(sid, []).append(
+                    (key[0], (key[1] << 24) | vi * size, struct.unpack_from('>3f', raw, vb + vi * size)))
+    lists = {}
+    for sid, low in moved['low'].items():
+        high = moved['high'].get(sid)
+        if not high:
+            continue
+        at = np.array([p for _o, _w, p in high])
+        for obj, word, p in low:
+            src = high[int(((at - np.array(p)) ** 2).sum(1).argmin())]
+            lists.setdefault((src[0], obj), {}).setdefault(src[1], []).append(word)
+    if not lists:
+        return cat
+    cat = bytearray(cat)
+    base = struct.unpack_from('>L', cat, 8)[0]
+    have, end = {}, base
+    while cat[end] != 0xFF:
+        off = struct.unpack_from('>L', cat, end + 4)[0]
+        if cat[end] == 0xFA and off not in (0, 0xFFFFFFFF):
+            have.setdefault(struct.unpack_from('>2H', cat, base + off + 2), []).append(base + off)
+        end += 8
+    new = [k for k in lists if k not in have]
+    if new:
+        n = _align(8 * len(new), 0x100)
+        cat = bytearray(_cat_insert_swing(bytes(cat), end + 8, n))
+        cat[end + 8 * len(new):end + 8 * len(new) + 8] = cat[end:end + 8]
+        have = {k: [r + n if r > end else r for r in v] for k, v in have.items()}
+    cat.extend(b'\0' * (_align(len(cat), 16) - len(cat)))
+    for i, k in enumerate(new):
+        have[k] = [len(cat)]
+        struct.pack_into('>4bL', cat, end + 8 * i, -6, 0, 0, 0, len(cat) - base)
+        cat += struct.pack('>4HLL', 0xFFFF, k[0], k[1], 0, 0, 0)
+    for k, words in sorted(lists.items()):
+        for r in have[k]:
+            struct.pack_into('>L', cat, r + 8, len(cat) - base)
+            cat += b'\xff' * 4 * (r != have[k][-1])       # one list for them all, the others are empty
+        for src, dst in sorted(words.items()):
+            cat += struct.pack('>%dL' % (1 + len(dst)), src, *[w | 1 for w in dst[:-1]], dst[-1])
+        cat += b'\xff' * 4
+        cat.extend(b'\0' * (_align(len(cat), 16) - len(cat)))
+    report['cat_low_copies'] = sum(len(w) for w in lists.values())
+    return bytes(cat)
+
+
 def _rewrite_swing_chains(cat, orig_raw, raw, xprbase, swing_out, report):
     """Swing chains (CAT type 1, vertex output 0xFFFE) list the vertices each
     joint writes as {offset in the joint's frame} + {decl << 24 | byte

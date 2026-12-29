@@ -4,7 +4,8 @@ import bpy
 
 from ..materials.animated import (
     DOA_OT_anim_clear, DOA_OT_anim_load, _anim_cell_size, _anim_frames, _anim_plan, _anim_shared_maps)
-from ..materials.game_values import _transparency_auto_label
+from ..exporting.options import SOFT_REF
+from ..materials.game_values import _file_alpha_ref, _transparency_auto_label
 from ..materials.nodes import DOA_PANEL_ROLES, DOA_ROLE_LABELS
 from ..materials.operators import DOA_OT_add_map
 from ..materials.sources import (
@@ -170,7 +171,7 @@ class DOA_PT_material(DOA_PT_base, bpy.types.Panel):
                     states.append("glows (added to what is behind)")
                 elif mat.get("DOA_BLEND"):
                     states.append("see-through")
-                if mat.get("DOA_ALPHA_TEST"):
+                if _file_alpha_ref(mat) >= SOFT_REF:
                     states.append("cut out by alpha")
                 if states:
                     box.label(text="In the file: " + ", ".join(states), icon="INFO")

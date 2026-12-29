@@ -39,7 +39,7 @@ from .vertex_layouts import (
 from ..faces.morphs import _MPP_LABELS, _mpp_any, _mpp_labels, _mpp_points_object, _rewrite_mpv
 from ..formats.bones import BODY_PARENT, BONES_NAMES
 from ..formats.cat_morphs import mpp_decode_entry, parse_cat_mpv_mpp
-from ..formats.cat_physics import parse_cat_pendulums
+from ..formats.cat_physics import parse_cat_object_chains, parse_cat_pendulums
 from ..formats.cat_xtreme2 import doa4_cat_for
 from ..formats.resources import (
     _decl_info, _find_model_bases, _read_resource_data_offsets, _repack_pool, _resource_capacity_map,
@@ -58,7 +58,7 @@ from ..materials.sources import (
     _pow2_size, _texture_names, _texture_node_image)
 from ..physics.bust import _bust_bones, _bust_weight
 from ..physics.cat_edit import (
-    _cat_lists_into_swing, _deleted_physics_entries, _drop_physics_entries, _rewrite_node_physics,
+    _cat_lists_into_swing, _deleted_physics_entries, _drop_physics_entries, _rewrite_low_copies, _rewrite_node_physics,
     _rewrite_swing_chains, _swing_ids)
 from ..physics.chain_bones import _newchain_bones
 from ..physics.chain_presets import NEWCHAIN_BASE
@@ -1859,7 +1859,11 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
         _lod_drop = {}
         report['_lod_drop'] = _lod_drop
         if lod_mode == 'ON':
-            high = [(k, c) for k, c in sorted(contributions.items()) if pieces.get(k, {}).get('tier') == 'high']
+            # Loose pieces that ride a chain (a braid's links) keep low poly copies of their own; they lie anywhere
+            # at rest, so in the low poly head they would float in the air
+            _loose = {o_ for ch_ in (parse_cat_object_chains(_catp) if _catp else ()) for seg_ in ch_["segments"] for o_ in seg_}
+            high = [(k, c) for k, c in sorted(contributions.items())
+                    if pieces.get(k, {}).get('tier') == 'high' and k[0] not in _loose]
             for tier in ('low', 'shadow'):
                 if not express.get(tier):
                     continue
@@ -1882,6 +1886,11 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
                                 _kk = _lkp if pi in _lpar else _lk
                                 tgt = (None, _kk, pieces[_kk]['name'])
                             tgt = tgt or best_piece(scores[pi], (tier,))
+                            if tgt is None and tier == 'low' and _eye_head and any("eye" in b_.lower() for b_ in scores[pi]):
+                                # The low head has its eyes in it, no pieces of their own
+                                tgt = best_piece({_eye_head: 1.0}, (tier,))
+                            if tgt is None and tier == 'low' and len(express[tier]) == 1:
+                                tgt = express[tier][0][:3]     # a head file: its neck goes there too
                             if tgt is None:
                                 _lod_drop[(tier, ob.name)] = _lod_drop.get((tier, ob.name), 0) + 1
                                 continue   # e.g. the head: no low/shadow head piece (none in the game either)
@@ -1910,7 +1919,7 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
             nrm_ = {}
             for p_ in me_.polygons:
                 mat_ = ob.material_slots[p_.material_index].material if p_.material_index < len(ob.material_slots) else None
-                if mat_ is None or "DOA_CULL" in mat_ or _material_transparency(mat_, True) != 'BLEND':
+                if mat_ is None or "DOA_CULL" in mat_ or _material_transparency(mat_, True) not in ('BLEND', 'BLEND_FILE'):
                     continue
                 c_ = p_.center
                 k_ = (round(c_.x, 3), round(c_.y, 3), round(c_.z, 3))
@@ -2857,6 +2866,8 @@ def _export_model_impl(context, model_col, out_path, allow_grow=True, write_text
         report['cat_chains_rewritten'] = chains_done
         new_cat, report['cat_nodes_rewritten'] = _rewrite_node_physics(new_cat, orig_raw, bytes(raw), xprbase,
                                                                        swing_out, report)
+        if 'low' in report.get('lod_rebuilt', ()):
+            new_cat = _rewrite_low_copies(new_cat, bytes(raw), xprbase, swing_out, pieces, report)
         new_cat = _write_cat_collisions(new_cat, model_objects, arm_obj,
                                         str(model_col.get("DOA_CLEAN_NAME", "")) or _coll_clean_name(arm_obj), report)
         new_cat = _cat_lists_into_swing(cat, new_cat, report)

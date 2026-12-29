@@ -373,6 +373,8 @@ def texture_material_nodes(mat, image_records, info=None):
     mat["DOA_BLEND"] = int(blend)
     mat["DOA_ADDITIVE"] = bool(additive)
     mat["DOA_ALPHA_TEST"] = int(atest)
+    if atest:
+        mat["DOA_ALPHA_REF"] = int(info.get("aref", 0xC0))
 
 
 def _set_render_method(mat, method):

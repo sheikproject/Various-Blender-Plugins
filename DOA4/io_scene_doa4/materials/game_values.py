@@ -5,6 +5,7 @@ import struct
 import numpy as np
 
 from ..exporting import options as export_options
+from ..exporting.options import SOFT_REF
 from ..exporting.textures import _image_rgba, _normal_alpha_mask
 from ..exporting.vertex_layouts import _material_wants_tangents
 from .animated import _ANIM_SCROLL
@@ -128,9 +129,30 @@ DOA_TRANSPARENCY_STATES = {
 }
 
 
+def _file_alpha_ref(mat):
+    """The alpha test a game material came with, 0 without one."""
+    if not mat.get("DOA_ALPHA_TEST"):
+        return 0
+    if "DOA_ALPHA_REF" in mat:
+        return int(mat["DOA_ALPHA_REF"])
+    # imported by an older version: its preview node has the number
+    node = mat.node_tree.nodes.get("DoA alpha test") if mat.node_tree else None
+    return round(node.inputs[1].default_value * 255) if node is not None else 0xC0
+
+
+def _file_transparency(mat):
+    if mat.get("DOA_ADDITIVE"):
+        return 'ADDITIVE'
+    if mat.get("DOA_ALPHA_TEST") and not (mat.get("DOA_BLEND") and _file_alpha_ref(mat) < SOFT_REF):
+        return 'CUTOUT_FILE'
+    if mat.get("DOA_ALPHA_TEST"):
+        return 'BLEND'
+    return 'BLEND_FILE' if mat.get("DOA_BLEND") else 'OPAQUE'
+
+
 def _transparency_auto_label(mat):
     if "DOA_BLEND" in mat:
-        return ("additive" if mat.get("DOA_ADDITIVE") else "cut-out" if mat.get("DOA_ALPHA_TEST")
+        return ("additive" if mat.get("DOA_ADDITIVE") else "cut-out" if _file_transparency(mat) == 'CUTOUT_FILE'
                 else "blended" if mat.get("DOA_BLEND") else "opaque") + " (from the file)"
     images = _material_images(mat)
     img = images.get('diffuse')
@@ -149,8 +171,7 @@ def _material_transparency(mat, new_block):
         return 'ADDITIVE'                  # DOA2U glows (stage colour op 3)
     if "DOA_BLEND" in mat:
         # a game material copied / reused: its own states
-        return ('ADDITIVE' if mat.get("DOA_ADDITIVE") else 'CUTOUT' if mat.get("DOA_ALPHA_TEST")
-                else 'BLEND' if mat.get("DOA_BLEND") else 'OPAQUE')
+        return _file_transparency(mat)
     # As the scene draws it - the texture's alpha only when it is
     # wired into the BSDF's Alpha (kat: face / body alpha unused in the scene
     # were made cut-out)
@@ -178,8 +199,14 @@ def _image_alpha_binary(img):
 
 
 def _apply_transparency(buf, at, mode):
-    blend, src, dst, atest, aref, zw = DOA_TRANSPARENCY_STATES[mode]
-    if mode == 'BLEND' and export_options.is_stage:
+    blend, src, dst, atest, aref, zw = DOA_TRANSPARENCY_STATES[mode.replace('_FILE', '')]
+    if mode == 'CUTOUT' and not export_options.is_stage:
+        aref = 0x80              # 0xC0 is for leaves and fences: it eats the ends of soft hair
+    if mode.startswith('BLEND') and not export_options.is_stage:
+        # The clear pixels of a card must not write depth, else the hair behind them is gone
+        if mode == 'BLEND':
+            atest, aref = 1, 16
+    elif mode.startswith('BLEND'):
         # Stages draw objects in list order, not alpha last, so a
         # blended card that writes depth kept the empty (black) screen behind
         # its clear part (ZMB port: gate / pole cards = black boxes and black

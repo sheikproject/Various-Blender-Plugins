@@ -35,7 +35,7 @@ class DOA_PG_settings(bpy.types.PropertyGroup):
                                          "when your changes do not fit in the original size")
     write_textures: BoolProperty(name="Write textures", default=True,
                                  description="Also write new and changed textures. Off: the textures in the file stay")
-    lod_mode: EnumProperty(name="Far / shadow models", default='OFF', items=LOD_MODE_ITEMS)
+    lod_mode: EnumProperty(name="Low poly / shadow models", default='OFF', items=LOD_MODE_ITEMS)
     remove_unused: BoolProperty(name="Only used materials", default=True,
                                 description="Leave out materials and textures that nothing uses any more, "
                                             "so the file stays small")

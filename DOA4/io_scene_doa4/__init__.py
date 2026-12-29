@@ -7,7 +7,7 @@ folder says which file does what.
 bl_info = {
     "name": "Dead or Alive 4 Tools",
     "author": "ported from the original xentax fan script",
-    "version": (4, 2, 2),
+    "version": (4, 2, 3),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > DOA4",
     "description": "Import, edit and export Dead or Alive 4 characters and stages, with their physics, "

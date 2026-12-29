@@ -4,7 +4,9 @@ import struct
 
 import numpy as np
 
+from . import options as export_options
 from .buffers import _decode_strip_triangles
+from .options import SOFT_REF
 from ..formats.resources import (
     _align, _decl_info, _find_model_bases, _header_insert, _read_resource_data_offsets)
 from ..formats.vertex import D3D_FLOAT3
@@ -56,11 +58,13 @@ def _objinfo_base(raw, xprbase, object_index):
 
 def _record_pass(block_bytes):
     """ObjInfo record +8 (draw pass) and +0x10 for a material block:
-    8 when blended without alpha test, else 2; +0x10 = 1 on blended
+    8 when blended without a cut-out alpha test, else 2; +0x10 = 1 on blended
     double-sided blocks (shipped convention)."""
     blend = struct.unpack_from('>L', block_bytes, 0x50)[0]
     atest = struct.unpack_from('>L', block_bytes, 0x60)[0]
     cull = struct.unpack_from('>L', block_bytes, 0x70)[0]
+    if atest and not export_options.is_stage and struct.unpack_from('>L', block_bytes, 0x64)[0] < SOFT_REF:
+        atest = 0
     alpha = bool(blend) and not atest
     return (8 if alpha else 2), (1 if alpha and cull == 0 else 0)
 
@@ -136,15 +140,13 @@ def _add_objinfo_records(raw, xprbase, object_index, template_positions, blocks=
             # template's record put ryu01's added (blended) ponytails in the
             # opaque pass: characters and other alpha behind them vanished.
             b_ = blocks[k]
-            blend, atest = struct.unpack_from('>L', b_, 0x50)[0], struct.unpack_from('>L', b_, 0x60)[0]
-            struct.pack_into('>L', r, 8, 8 if (blend and not atest) else 2)
+            pass_, both_ = _record_pass(b_)
+            struct.pack_into('>L', r, 8, pass_)
             # +0x10: 1 on blended double-sided blocks (ryu01's own hair, obj34:
             # +8 = 8, +0x10 = 1; 644 of 736 shipped blended cull-0 blocks).
             # Console R4: the added ponytail block with +8 = 8 but +0x10 = 0
             # (copied from an opaque template) was not drawn at all.
-            cull_ = struct.unpack_from('>L', b_, 0x70)[0]
-            struct.pack_into('>L', r, 0x10, 1 if (blend and not atest and cull_ == 0) else
-                             (0 if blend and not atest else struct.unpack_from('>L', r, 0x10)[0]))
+            struct.pack_into('>L', r, 0x10, both_ if pass_ == 8 else struct.unpack_from('>L', r, 0x10)[0])
         recs.append(bytes(r))
     n = len(recs)
     head = bytearray(raw[ib:ib + rtab])
